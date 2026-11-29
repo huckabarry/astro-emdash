@@ -19,7 +19,8 @@
 				"drafts",
 				"revisions",
 				"search",
-				"seo"
+				"seo",
+				"preview"
 			],
 			"commentsEnabled": true,
 			"fields": [
@@ -61,7 +62,8 @@
 					"label": "Source Published At",
 					"type": "string"
 				}
-			]
+			],
+			"urlPattern": "/posts/{slug}"
 		},
 		{
 			"slug": "pages",
@@ -70,7 +72,9 @@
 			"supports": [
 				"drafts",
 				"revisions",
-				"search"
+				"search",
+				"preview",
+				"seo"
 			],
 			"fields": [
 				{
@@ -86,10 +90,54 @@
 					"type": "portableText",
 					"searchable": true
 				}
+			],
+			"urlPattern": "/pages/{slug}"
+		},
+		{
+			"slug": "recipes",
+			"label": "Recipes",
+			"labelSingular": "Recipe",
+			"urlPattern": "/recipes/{slug}",
+			"supports": [
+				"drafts",
+				"revisions",
+				"preview",
+				"search",
+				"seo"
+			],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "featured_image",
+					"label": "Featured Image",
+					"type": "image"
+				},
+				{
+					"slug": "content",
+					"label": "Content",
+					"type": "portableText",
+					"searchable": true
+				}
 			]
 		}
 	],
 	"taxonomies": [
+		{
+			"name": "category",
+			"label": "Categories",
+			"labelSingular": "Category",
+			"hierarchical": true,
+			"collections": [
+				"posts"
+			],
+			"terms": []
+		},
 		{
 			"name": "tag",
 			"label": "Tags",
@@ -167,23 +215,13 @@
 				},
 				{
 					"type": "custom",
+					"label": "Gallery",
+					"url": "/gallery"
+				},
+				{
+					"type": "custom",
 					"label": "About",
 					"url": "/about"
-				},
-				{
-					"type": "custom",
-					"label": "Hello",
-					"url": "/hello"
-				},
-				{
-					"type": "custom",
-					"label": "Colophon",
-					"url": "/colophon"
-				},
-				{
-					"type": "custom",
-					"label": "Posts",
-					"url": "/posts"
 				}
 			]
 		},
@@ -217,6 +255,32 @@
 					"url": "/subscribe"
 				}
 			]
+		},
+		{
+			"name": "footer",
+			"label": "Footer Navigation",
+			"items": [
+				{
+					"type": "custom",
+					"label": "Hello",
+					"url": "/hello"
+				},
+				{
+					"type": "custom",
+					"label": "Colophon",
+					"url": "/colophon"
+				},
+				{
+					"type": "custom",
+					"label": "Subscribe",
+					"url": "/subscribe"
+				},
+				{
+					"type": "custom",
+					"label": "Atlas",
+					"url": "/check-ins/atlas"
+				}
+			]
 		}
 	],
 	"widgetAreas": [
@@ -242,6 +306,11 @@
 					]
 				}
 			]
+		},
+		{
+			"name": "sidebar",
+			"label": "Sidebar",
+			"widgets": []
 		}
 	],
 	"content": {

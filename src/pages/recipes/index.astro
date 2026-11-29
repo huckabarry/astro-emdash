@@ -1,0 +1,13 @@
+---
+import { getEmDashCollection } from "emdash";
+import Base from "../../layouts/Base.astro";
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+const {entries,cacheHint,error,nextCursor} = await getEmDashCollection("recipes",{status:"published",orderBy:{published_at:"desc"},limit:40,cursor});
+if (error) return new Response("Could not load recipes",{status:500});
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+---
+<Base title="Recipes">
+  <h1 class="section-title">Recipes</h1>
+  {entries.length ? <ul>{entries.map(recipe=><li><a href={`/recipes/${recipe.id}`}>{recipe.data.title}</a></li>)}</ul> : <p>No recipes published yet.</p>}
+  {nextCursor && <a href={`/recipes?cursor=${encodeURIComponent(nextCursor)}`}>Older recipes</a>}
+</Base>

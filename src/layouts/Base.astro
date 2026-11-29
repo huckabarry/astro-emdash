@@ -1,6 +1,7 @@
 ---
-import { getMenu, getSection, getSiteSetting, getWidgetArea } from "emdash";
+import { getMenuWithCacheHint, getSection, getSiteSettingsWithCacheHint, getWidgetAreaWithCacheHint } from "emdash";
 import {
+	WidgetArea,
 	EmDashHead,
 	EmDashBodyStart,
 	EmDashBodyEnd,
@@ -8,12 +9,13 @@ import {
 import { createPublicPageContext } from "emdash/page";
 import { Font } from "astro:assets";
 import { ClientRouter } from "astro:transitions";
-import WidgetRenderer from "../components/WidgetRenderer.astro";
+import LiveSearch from "emdash/ui/search";
 import { localizePath, navLabel, normalizeLocale } from "../lib/locale";
 import "../styles/theme.css";
 
 interface Props {
 	title: string;
+	pageTitle?: string | null;
 	description?: string | null;
 	image?: string | null;
 	canonical?: string | null;
@@ -28,6 +30,7 @@ interface Props {
 
 const {
 	title,
+	pageTitle,
 	description,
 	image,
 	canonical,
@@ -40,10 +43,23 @@ const {
 	sidebar,
 } = Astro.props;
 
-const configuredSiteTitle = await getSiteSetting("title");
-const siteTitle = typeof configuredSiteTitle === "string" && configuredSiteTitle.trim()
-	? configuredSiteTitle.trim()
-	: "Afterword";
+const [settingsResult, primaryMenuResult, footerMenuResult, footerWidgetsResult] = await Promise.all([
+	getSiteSettingsWithCacheHint(), getMenuWithCacheHint("primary"), getMenuWithCacheHint("footer"), getWidgetAreaWithCacheHint("footer"),
+]);
+// A tags-only hint can enable a default two-hour Workers cache even without a
+// route rule. Only the explicitly opted-in CMS routes may set chrome hints.
+const isCmsCacheRoute = /^\/(?:it\/)?(?:posts|pages)\/[^/]+\/?$/.test(Astro.url.pathname) || /^\/(?:posts|tags\/[^/]+|category\/[^/]+)\/?$/.test(Astro.url.pathname);
+const isPrivateView = Astro.url.searchParams.has("_preview") || Astro.url.searchParams.has("_edit") || Boolean(Astro.locals.user);
+const enablePublicCache = isCmsCacheRoute && !isPrivateView && (Astro.response.status ?? 200) < 400;
+if (Astro.cache?.enabled && enablePublicCache) {
+	Astro.cache.set(settingsResult.cacheHint);
+	Astro.cache.set(primaryMenuResult.cacheHint);
+	Astro.cache.set(footerMenuResult.cacheHint);
+	Astro.cache.set(footerWidgetsResult.cacheHint);
+}
+if (Astro.cache?.enabled && !enablePublicCache) Astro.cache.set(false);
+const settings = settingsResult.data;
+const siteTitle = settings?.title?.trim() || "Afterword";
 type NavLink = {
 	href: string;
 	label: string;
@@ -56,7 +72,9 @@ const pageRouteAliases = new Map([
 ]);
 const profile = {
 	displayName: "Bryan Robb",
-	avatarUrl: "/assets/images/status-avatar.jpg",
+	avatarUrl: settings?.logo?.url || "/assets/images/status-avatar.jpg",
+	avatarAlt: settings?.logo?.alt || "Bryan Robb",
+	faviconUrl: settings?.favicon?.url || settings?.logo?.url || "/assets/images/status-avatar.jpg",
 };
 const fullTitle = title.includes(siteTitle) ? title : `${title} | ${siteTitle}`;
 const fallbackPrimaryNavLinks: Array<{ href: string; labelKey: string; target?: string | null }> = [
@@ -71,17 +89,18 @@ const footerNavLinks = [
 	{ href: "/subscribe", labelKey: "subscribe" },
 	{ href: "/check-ins/atlas", labelKey: "atlas" },
 ];
-const footerWidgetArea = await getWidgetArea("footer");
+const footerWidgetArea = footerWidgetsResult.data;
 const hasSidebar = typeof sidebar === "boolean" ? sidebar : Astro.slots.has("sidebar");
 const subtitleSection = await getSection("subtitle");
-const primaryMenu = await getMenu("primary");
-const footerMenu = await getMenu("footer");
+const primaryMenu = primaryMenuResult.data;
+const footerMenu = footerMenuResult.data;
 
 const pageCtx = createPublicPageContext({
 	Astro,
 	kind: content ? "content" : "custom",
 	pageType: type,
 	title: fullTitle,
+	pageTitle: pageTitle ?? title,
 	description,
 	canonical,
 	image,
@@ -136,7 +155,7 @@ function portableTextPlainText(value: unknown) {
 	return text || null;
 }
 
-const subtitleText = portableTextPlainText(subtitleSection?.content) ?? null;
+const subtitleText = portableTextPlainText(subtitleSection?.content) ?? settings?.tagline ?? null;
 const currentLocale = normalizeLocale(Astro.currentLocale);
 const prefetchMode = "hover";
 const primaryNavLinks: NavLink[] = primaryMenu?.items?.length
@@ -161,9 +180,10 @@ const localizedFooterNavLinks: NavLink[] = footerMenu?.items?.length
 			label: footerLabel(item.labelKey),
 			target: null,
 	  }));
+const availableItalian = new Set(["/", "/about", "/hello", "/colophon", "/subscribe"]);
 const languageLinks = [
 	{
-		href: currentLocale === "it" ? Astro.url.pathname.replace(/^\/it(?=\/|$)/, "") || "/" : `/it${Astro.url.pathname === "/" ? "" : Astro.url.pathname}`,
+		href: currentLocale === "it" ? Astro.url.pathname.replace(/^\/it(?=\/|$)/, "") || "/" : (availableItalian.has(Astro.url.pathname) || Astro.url.pathname.startsWith("/posts/") || Astro.url.pathname.startsWith("/pages/") ? `/it${Astro.url.pathname === "/" ? "" : Astro.url.pathname}` : "/it"),
 		label:
 			currentLocale === "it"
 				? navLabel("languageEnglish", currentLocale)
@@ -178,8 +198,8 @@ const languageLinks = [
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2" />
 		<title>{fullTitle}</title>
-		<link rel="icon" href={profile.avatarUrl} />
-		<link rel="apple-touch-icon" href={profile.avatarUrl} />
+		<link rel="icon" href={profile.faviconUrl} />
+		<link rel="apple-touch-icon" href={profile.faviconUrl} />
 		<Font cssVariable="--font-sans" />
 		<Font cssVariable="--font-mono" />
 		<ClientRouter fallback="swap" />
@@ -198,7 +218,7 @@ const languageLinks = [
 		<div class:list={["site-shell", hasSidebar && "site-shell--with-sidebar"]}>
 			<header class="site-header h-card">
 				<a class="site-header-avatar-link u-url u-uid exclude" href={localizePath("/", currentLocale)} data-astro-prefetch={prefetchMode}>
-					<img class="avatar u-photo" src={profile.avatarUrl} alt={profile.displayName} />
+					<img class="avatar u-photo" src={profile.avatarUrl} alt={profile.avatarAlt} />
 				</a>
 
 				<div class="site-header-copy">
@@ -229,6 +249,7 @@ const languageLinks = [
 								))}
 							</ul>
 						</nav>
+						<div class="native-site-search"><LiveSearch placeholder="Search Afterword" collections={["posts", "pages"]} /><a href="/search" aria-label="Open full search">Search</a></div>
 					</div>
 				</div>
 			</header>
@@ -252,9 +273,7 @@ const languageLinks = [
 			<footer class="site-foot">
 				{footerWidgetArea?.widgets.length ? (
 					<div class="site-foot-widgets" aria-label={footerWidgetArea.label}>
-						{footerWidgetArea.widgets.map((widget) => (
-							<WidgetRenderer widget={widget} />
-						))}
+						<WidgetArea name="footer" />
 					</div>
 				) : null}
 
@@ -319,5 +338,6 @@ const languageLinks = [
 			</script>
 		) : null}
 		<EmDashBodyEnd page={pageCtx} />
+		{!enablePublicCache && Astro.cache?.enabled && (Astro.cache.set(false), null)}
 	</body>
 </html>

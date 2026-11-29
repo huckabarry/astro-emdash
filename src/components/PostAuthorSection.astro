@@ -4,7 +4,7 @@ import { PortableText } from "emdash/ui";
 
 const { items: sections } = await getSections({ limit: 100 });
 const section =
-	sections.find((item) => item.slug === "about-the-author") ||
+	sections.find((item) => item.slug === "about-author" || item.slug === "about-the-author") ||
 	sections.find((item) => item.title.trim().toLowerCase() === "about the author") ||
 	sections.find((item) => item.title.trim().toLowerCase() === "about author") ||
 	null;

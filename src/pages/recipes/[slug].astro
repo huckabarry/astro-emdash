@@ -1,0 +1,23 @@
+---
+import { getEmDashEntry, getSeoMeta, getSiteSettings, decodeSlug } from "emdash";
+import { PortableText, Image } from "emdash/ui";
+import Base from "../../layouts/Base.astro";
+const slug = decodeSlug(Astro.params.slug);
+if (!slug) return Astro.rewrite("/404");
+const {entry:recipe,isPreview,error,cacheHint} = await getEmDashEntry("recipes",slug);
+if (isPreview || Astro.url.searchParams.has("_preview")) {
+  Astro.response.headers.set("Cache-Control","private, no-store");
+  if (Astro.cache?.enabled) Astro.cache.set(false);
+} else if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+if(error) return new Response("Could not load recipe",{status:500});
+if(!recipe) return Astro.rewrite("/404");
+const seo = getSeoMeta(recipe,{siteTitle:(await getSiteSettings())?.title || "Afterword",siteUrl:Astro.url.origin,path:Astro.url.pathname});
+---
+<Base title={seo.title} pageTitle={seo.ogTitle} description={seo.description} image={seo.ogImage} canonical={seo.canonical} robots={isPreview ? "noindex, nofollow" : seo.robots} content={{collection:"recipes",id:recipe.data.id,slug}}>
+  {isPreview && <p role="alert">Draft preview — <a href={Astro.url.pathname}>Exit preview</a></p>}
+  <article class="entry" {...recipe.edit}>
+    <h1 class="entry__title" {...recipe.edit.title}>{recipe.data.title}</h1>
+    {recipe.data.featured_image && <figure class="entry__figure" {...recipe.edit.featured_image}><Image image={recipe.data.featured_image} /></figure>}
+    <div class="entry__content" {...recipe.edit.content}><PortableText value={recipe.data.content} /></div>
+  </article>
+</Base>

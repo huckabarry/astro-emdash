@@ -1,0 +1,21 @@
+name: Validate EmDash frontend
+on:
+  push:
+    branches: [main, native-emdash-frontend-20261128]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.2'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck && pnpm run build

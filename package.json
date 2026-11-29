@@ -18,8 +18,8 @@
 		"typecheck": "astro check"
 	},
 	"dependencies": {
-		"@astrojs/cloudflare": "^13.3.0",
-		"@astrojs/react": "^5.0.4",
+		"@astrojs/cloudflare": "14.3.1",
+		"@astrojs/react": "7.0.0",
 		"@emdash-cms/cloudflare": "1.6.0",
 		"@emdash-cms/plugin-atproto": "0.2.5",
 		"@emdash-cms/plugin-embeds": "0.1.60",
@@ -27,7 +27,7 @@
 		"@emdash-cms/plugin-webhook-notifier": "0.2.4",
 		"@tiptap/extension-collaboration": "3.32.0",
 		"@tiptap/y-tiptap": "3.2.0",
-		"astro": "^6.2.1",
+		"astro": "7.3.2",
 		"emdash": "1.6.0",
 		"jpeg-js": "^0.4.4",
 		"kysely": "^0.29.4",
@@ -40,9 +40,9 @@
 		"yjs": "^13.6.30"
 	},
 	"devDependencies": {
-		"@astrojs/check": "^0.9.7",
-		"@cloudflare/workers-types": "^4.20260408.1",
+		"@astrojs/check": "0.9.10",
+		"@cloudflare/workers-types": "^5.20260820.1",
 		"typescript": "^6.0.2",
-		"wrangler": "4.125.0"
+		"wrangler": "4.169.0"
 	}
 }

@@ -1,21 +1,21 @@
 ---
-import { getEmDashEntry, getSection } from "emdash";
+import { getSeoMeta, getSiteSettings, getEmDashEntry, getSection } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
-import { PUBLIC_ARCHIVE_CACHE_CONTROL } from "../../lib/emdash-content";
 
-Astro.response.headers.set("Cache-Control", PUBLIC_ARCHIVE_CACHE_CONTROL);
 
-const [{ entry: page, cacheHint }, interestsSection] = await Promise.all([
+const [{ entry: page, cacheHint, isPreview, error }, interestsSection] = await Promise.all([
 	getEmDashEntry("pages", "about", { locale: "it" }),
 	getSection("about-interests"),
 ]);
 
-if (!page) {
-	return Astro.redirect("/404");
-}
-
-Astro.cache.set(cacheHint);
+if (isPreview || Astro.url.searchParams.has("_preview")) {
+  Astro.response.headers.set("Cache-Control", "private, no-store");
+  if (Astro.cache?.enabled) Astro.cache.set(false);
+} else if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+if (error) return new Response("Could not load page", {status:500});
+if (!page) return Astro.rewrite("/404");
+const seo = getSeoMeta(page, {siteTitle: (await getSiteSettings())?.title || "Afterword",siteUrl: Astro.url.origin,path:Astro.url.pathname});
 
 function portableTextPlainText(value: unknown) {
 	if (!Array.isArray(value)) return null;
@@ -54,12 +54,13 @@ function parseInterestsFromSection(section: unknown): string[] {
 const interests = parseInterestsFromSection(interestsSection);
 ---
 
-<Base title="Chi sono" description="Una breve introduzione ad Afterword e agli interessi che attraversano il sito.">
-	<section class="section-block">
-		<h1 class="section-title">Chi sono</h1>
+<Base title={seo.title} pageTitle={seo.ogTitle} description={seo.description} image={seo.ogImage} canonical={seo.canonical} robots={isPreview ? "noindex, nofollow" : seo.robots} content={{collection:"pages",id:page.data.id,slug:"about"}}>
+  {isPreview && <p role="alert">Draft preview — <a href={Astro.url.pathname}>Exit preview</a></p>}
+  <section class="section-block">
+		<h1 class="section-title" {...page.edit.title}>{page.data.title}</h1>
 		<article class="content content-page">
 			<div class="post-full-content">
-				<section class="content-body locale-copy">
+				<section class="content-body locale-copy" {...page.edit.content}>
 					<PortableText value={page.data.content} />
 					{interests.length ? (
 						<>

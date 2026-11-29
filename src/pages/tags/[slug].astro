@@ -1,48 +1,17 @@
 ---
-import { getTerm, getEmDashCollection } from "emdash";
+import { getTaxonomyTermsWithCacheHint, getEmDashCollection, getTermsForEntries, decodeSlug } from "emdash";
 import Base from "../../layouts/Base.astro";
-import {
-	PUBLIC_ARCHIVE_CACHE_CONTROL,
-	fallbackTagLabel,
-	getResolvedPostTagSlugMap,
-} from "../../lib/emdash-content";
-
-Astro.response.headers.set("Cache-Control", PUBLIC_ARCHIVE_CACHE_CONTROL);
-
-const slug = Astro.params.slug || "";
-const tag = slug ? await getTerm("tag", slug) : null;
-
-if (!tag) {
-	return Astro.redirect("/404");
-}
-
-const { entries, cacheHint } = await getEmDashCollection("posts", {
-	status: "published",
-	orderBy: { published_at: "desc" },
-	limit: 200,
-});
-
-Astro.cache.set(cacheHint);
-
-const tagSlugMap = await getResolvedPostTagSlugMap(entries);
-const filteredEntries = entries.filter((post) => (tagSlugMap.get(post.id) || []).includes(tag.slug));
-
-const uniqueTagSlugs = [...new Set(filteredEntries.flatMap((post) => tagSlugMap.get(post.id) || []))];
-const tagEntries = await Promise.all(
-	uniqueTagSlugs.map(async (tagSlug) => [tagSlug, await getTerm("tag", tagSlug)] as const),
-);
-const tagMap = new Map(
-	tagEntries.map(([tagSlug, entry]) => [
-		tagSlug,
-		{ slug: tagSlug, label: entry?.label || fallbackTagLabel(tagSlug) },
-	]),
-);
-const posts = filteredEntries.map((post) => ({
-	post,
-	tags: (tagSlugMap.get(post.id) || []).map(
-		(tagSlug) => tagMap.get(tagSlug) ?? { slug: tagSlug, label: fallbackTagLabel(tagSlug) },
-	),
-}));
+const slug = decodeSlug(Astro.params.slug);
+const terms = await getTaxonomyTermsWithCacheHint("tag", { includeCounts: false });
+const tag = terms.data.find(term => term.slug === slug);
+if (Astro.cache?.enabled) Astro.cache.set(terms.cacheHint);
+if (!tag) return Astro.rewrite("/404");
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+const { entries, cacheHint, nextCursor, error } = await getEmDashCollection("posts", { status: "published", where: {tag: tag.slug}, orderBy: {published_at:"desc"}, limit:40,cursor });
+if (error) return new Response("Could not load archive", {status:500});
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+const tagMap = await getTermsForEntries("posts", entries.map(post => post.data.id), "tag");
+const posts = entries.map(post => ({post, tags: (tagMap.get(post.data.id) ?? []).filter(t => t.slug !== tag.slug)}));
 ---
 
 <Base title={`${tag.label} | Bryan Robb`} description={`Posts tagged ${tag.label}.`}>
@@ -84,4 +53,6 @@ const posts = filteredEntries.map((post) => ({
 			</article>
 		)}
 	</section>
+{nextCursor && <p><a href={`/tags/${encodeURIComponent(tag.slug)}?cursor=${encodeURIComponent(nextCursor)}`}>Older posts</a></p>}
+	{cursor && <p><a href={`/tags/${encodeURIComponent(tag.slug)}`}>First page</a></p>}
 </Base>

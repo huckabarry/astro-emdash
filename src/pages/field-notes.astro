@@ -11,10 +11,11 @@ import {
 
 Astro.response.headers.set("Cache-Control", PUBLIC_ARCHIVE_CACHE_CONTROL);
 
-const { entries, cacheHint } = await getEmDashCollection("posts", {
+const { entries, cacheHint, nextCursor } = await getEmDashCollection("posts", {
 	status: "published",
 	orderBy: { published_at: "desc" },
-	limit: 120,
+	limit: 40,
+	cursor: Astro.url.searchParams.get("cursor") || undefined,
 });
 
 Astro.cache.set(cacheHint);
@@ -26,7 +27,7 @@ const posts = entries
 		const slugs = tagSlugMap.get(post.id) || [];
 		return !slugs.includes("now") && !PLANNING_TAG_SLUGS.some((slug) => slugs.includes(slug));
 	})
-	.slice(0, 24);
+	;
 ---
 
 <Base title="Field Notes" description="Personal, place-based writing and quieter observations.">
@@ -55,4 +56,5 @@ const posts = entries
 			);
 		})}
 	</section>
+{nextCursor && <p><a href={`/field-notes?cursor=${encodeURIComponent(nextCursor)}`}>Older posts</a></p>}
 </Base>

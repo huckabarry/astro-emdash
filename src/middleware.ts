@@ -29,6 +29,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		if (canonical) {
 			const targetPath = locale ? `/it${canonical}` : canonical;
 			const target = new URL(`${targetPath}${search}`, origin);
+			context.cache?.set(false);
 			return context.redirect(target.toString(), 301);
 		}
 	}
@@ -41,12 +42,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		!pathname.startsWith("/.well-known/acme-challenge/")
 	) {
 		const httpsUrl = new URL(`https://${hostname}${pathname}${search}`);
+		context.cache?.set(false);
 		return context.redirect(httpsUrl.toString(), 301);
 	}
 
 	// Avoid passkey origin mismatches by redirecting admin traffic away from the workers.dev hostname.
 	if (hostname.endsWith(".workers.dev") && pathname.startsWith("/_emdash/")) {
 		const target = new URL(`https://${PRIMARY_HOSTNAME}${pathname}${search}`);
+		context.cache?.set(false);
 		return context.redirect(target.toString(), 302);
 	}
 
@@ -69,6 +72,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	if (isAdminRoute && !isLoginRoute && !isSetupRoute && !hasSession) {
 		const loginUrl = new URL("/_emdash/admin/login", origin);
 		loginUrl.searchParams.set("redirect", pathname);
+		context.cache?.set(false);
 		return context.redirect(loginUrl.toString());
 	}
 
