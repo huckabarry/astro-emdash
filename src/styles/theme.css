@@ -3586,3 +3586,42 @@ h1.entry__title {
 .afterword-callout__link {
 	font-weight: 600;
 }
+
+/* Compact site search; the native FTS engine remains on /search. */
+.site-search-link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 2rem;
+	width: 2rem;
+	height: 2rem;
+	color: var(--accent);
+	text-decoration: none;
+	border-radius: 0.35rem;
+}
+.site-search-link:hover, .site-search-link:focus-visible, .site-search-link[aria-current="page"] {
+	color: var(--text);
+	background: var(--surface);
+}
+.site-search-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.search-page .search-form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.65rem;
+	margin-block: 1.25rem 1.75rem;
+}
+.search-page .search-form label { grid-column: 1 / -1; color: var(--muted); font-size: 0.85rem; }
+.search-page .search-input, .search-page .search-button {
+	font: inherit;
+	box-sizing: border-box;
+	min-width: 0;
+	padding: 0.65rem 0.8rem;
+	border: 1px solid var(--border);
+	border-radius: 0.4rem;
+}
+.search-page .search-input { color: var(--text); background: var(--surface); width: 100%; }
+.search-page .search-button { color: var(--accent); background: var(--surface); cursor: pointer; }
+.search-page .search-input:focus-visible, .search-page .search-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.search-page .post-list { padding: 0; list-style: none; }
+.search-page mark { color: inherit; background: transparent; text-decoration: underline; }
