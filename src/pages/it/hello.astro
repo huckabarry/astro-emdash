@@ -1,32 +1,30 @@
 ---
 import "@emdash-cms/plugin-forms/styles";
-import { getEmDashEntry } from "emdash";
+import { getSeoMeta, getSiteSettings, getEmDashEntry } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
-import { PUBLIC_ARCHIVE_CACHE_CONTROL } from "../../lib/emdash-content";
 
-Astro.response.headers.set("Cache-Control", PUBLIC_ARCHIVE_CACHE_CONTROL);
 
-const { entry: page, cacheHint } = await getEmDashEntry("pages", "hello", {
+const { entry: page, cacheHint, isPreview, error } = await getEmDashEntry("pages", "hello", {
 	locale: "it",
 });
 
-if (!page) {
-	return Astro.redirect("/404");
-}
-
-Astro.cache.set(cacheHint);
+if (isPreview || Astro.url.searchParams.has("_preview")) {
+  Astro.response.headers.set("Cache-Control", "private, no-store");
+  if (Astro.cache?.enabled) Astro.cache.set(false);
+} else if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+if (error) return new Response("Could not load page", {status:500});
+if (!page) return Astro.rewrite("/404");
+const seo = getSeoMeta(page, {siteTitle: (await getSiteSettings())?.title || "Afterword",siteUrl: Astro.url.origin,path:Astro.url.pathname});
 ---
 
-<Base
-	title="Ciao"
-	description="Un modo semplice per scrivermi, orientarsi nel sito e dire ciao."
->
-	<section class="section-block hello-page">
-		<h1 class="section-title">Ciao</h1>
+<Base title={seo.title} pageTitle={seo.ogTitle} description={seo.description} image={seo.ogImage} canonical={seo.canonical} robots={isPreview ? "noindex, nofollow" : seo.robots} content={{collection:"pages",id:page.data.id,slug:"hello"}}>
+  {isPreview && <p role="alert">Draft preview — <a href={Astro.url.pathname}>Exit preview</a></p>}
+  <section class="section-block hello-page">
+		<h1 class="section-title" {...page.edit.title}>{page.data.title}</h1>
 		<article class="content content-page">
 			<div class="post-full-content">
-				<section class="content-body hello-page__body">
+				<section class="content-body hello-page__body" {...page.edit.content}>
 					<PortableText value={page.data.content} />
 				</section>
 				<section class="hello-page__form-section" aria-label="Modulo di contatto">
