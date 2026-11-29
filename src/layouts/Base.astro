@@ -50,7 +50,7 @@ const [settingsResult, primaryMenuResult, footerMenuResult, footerWidgetsResult]
 // route rule. Only the explicitly opted-in CMS routes may set chrome hints.
 const isCmsCacheRoute = /^\/(?:it\/)?(?:posts|pages)\/[^/]+\/?$/.test(Astro.url.pathname) || /^\/(?:posts|tags\/[^/]+|category\/[^/]+)\/?$/.test(Astro.url.pathname);
 const isPrivateView = Astro.url.searchParams.has("_preview") || Astro.url.searchParams.has("_edit") || Boolean(Astro.locals.user);
-const enablePublicCache = isCmsCacheRoute && !isPrivateView && Astro.response.status < 400;
+const enablePublicCache = isCmsCacheRoute && !isPrivateView && (Astro.response.status ?? 200) < 400;
 if (Astro.cache?.enabled && enablePublicCache) {
 	Astro.cache.set(settingsResult.cacheHint);
 	Astro.cache.set(primaryMenuResult.cacheHint);
