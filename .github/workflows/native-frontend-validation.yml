@@ -1,7 +1,7 @@
 name: Validate EmDash frontend
 on:
   push:
-    branches: [main, native-builder-auth-media-20261128]
+    branches: [main, native-builder-schema-validation-20261128]
   pull_request:
     branches: [main]
 permissions:
@@ -18,4 +18,21 @@ jobs:
         with:
           node-version: '22.22.2'
       - run: pnpm install --frozen-lockfile
+      - run: pnpm exec emdash seed --validate
       - run: pnpm run typecheck && pnpm run build
+      - name: Rehearse page-block schema in disposable local database
+        run: |
+          pnpm exec emdash seed --database "$RUNNER_TEMP/native-blocks.db" --no-content --skip-media
+          python3 - <<'PY'
+          import sqlite3, os, json
+          db=sqlite3.connect(os.path.join(os.environ['RUNNER_TEMP'],'native-blocks.db'))
+          db.row_factory=sqlite3.Row
+          defs=[dict(r) for r in db.execute("select slug,label,description,icon,category,current_version,source from _emdash_block_types order by slug")]
+          versions=[dict(r) for r in db.execute("select t.slug,v.version,v.fields,v.fingerprint from _emdash_block_type_versions v join _emdash_block_types t on t.id=v.block_type_id order by t.slug")]
+          field=dict(db.execute("select f.slug,f.label,f.type,f.column_type,f.required,f.default_value,f.validation,f.sort_order,f.searchable,f.translatable,f.indexed from _emdash_fields f join _emdash_collections c on c.id=f.collection_id where c.slug='pages' and f.slug='layout'").fetchone())
+          assert len(defs)==len(versions)==7
+          assert field['type']=='blocks' and field['column_type']=='JSON'
+          assert set(json.loads(field['validation'])['allowedTypes'])=={r['slug'] for r in defs}
+          assert db.execute("pragma integrity_check").fetchone()[0]=='ok'
+          print("NATIVE_SCHEMA="+json.dumps({"defs":defs,"versions":versions,"field":field},ensure_ascii=True))
+          PY

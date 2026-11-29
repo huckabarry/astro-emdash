@@ -2,6 +2,8 @@
 import { getSeoMeta, getSiteSettings, getEmDashEntry, getSection } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../layouts/Base.astro";
+import PageBlocks from "../components/PageBlocks.astro";
+import { readLayout } from "../lib/layout-blocks";
 
 
 const [{ entry: page, cacheHint, isPreview, error }, interestsSection] = await Promise.all([
@@ -15,6 +17,7 @@ if (isPreview || Astro.url.searchParams.has("_preview")) {
 } else if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 if (error) return new Response("Could not load page", {status:500});
 if (!page) return Astro.rewrite("/404");
+const blocks = readLayout(page.data);
 const seo = getSeoMeta(page, {siteTitle: (await getSiteSettings())?.title || "Afterword",siteUrl: Astro.url.origin,path:Astro.url.pathname});
 
 function portableTextPlainText(value: unknown) {
@@ -78,6 +81,7 @@ const interests = parseInterestsFromSection(interestsSection);
 			</div>
 		</article>
 	</section>
+{blocks.length > 0 && <PageBlocks value={blocks} />}
 </Base>
 
 <style>
