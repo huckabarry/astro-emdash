@@ -1,0 +1,30 @@
+name: Native frontend validation
+on:
+  push:
+    branches: [native-emdash-frontend-20261128]
+    paths-ignore: ['pnpm-lock.yaml']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.2'
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm run typecheck && pnpm run build
+      - name: Save validated lockfile on upgrade branch
+        if: github.event_name == 'push' && github.ref_name == 'native-emdash-frontend-20261128'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "Regenerate lockfile for native Astro frontend"
+            git push origin HEAD
+          fi

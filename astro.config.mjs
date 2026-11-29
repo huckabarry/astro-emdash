@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import cloudflare from "@astrojs/cloudflare";
+import { cacheCloudflare } from "@astrojs/cloudflare/cache";
 import react from "@astrojs/react";
 import { d1, r2 } from "@emdash-cms/cloudflare";
 import { embedsPlugin } from "@emdash-cms/plugin-embeds";
@@ -15,6 +16,17 @@ export default defineConfig({
 	site: "https://afterword.blog",
 	output: "server",
 	adapter: cloudflare(),
+	cache: { provider: cacheCloudflare() },
+	// Cache only public CMS archive routes. Preview, admin and external feeds stay outside these rules.
+	routeRules: {
+		"/posts": { maxAge: 300, swr: 600, tags: ["posts"] },
+		"/posts/[slug]": { maxAge: 300, swr: 600, tags: ["posts"] },
+		"/tags/[slug]": { maxAge: 300, swr: 600, tags: ["posts"] },
+		"/category/[slug]": { maxAge: 300, swr: 600, tags: ["posts"] },
+		"/pages/[slug]": { maxAge: 300, swr: 600, tags: ["pages"] },
+		"/it/pages/[slug]": { maxAge: 300, swr: 600, tags: ["pages"] },
+		"/it/posts/[slug]": { maxAge: 300, swr: 600, tags: ["posts"] },
+	},
 	vite: {
 		resolve: {
 			alias: {
@@ -89,7 +101,7 @@ export default defineConfig({
 		react(),
 		emdash({
 			siteUrl: "https://afterword.blog",
-			database: d1({ binding: "DB", session: "auto" }),
+			database: d1({ binding: "DB", session: "auto", coalesce: true }),
 			storage: r2({ binding: "MEDIA" }),
 			plugins: [
 				atprotoPlugin,

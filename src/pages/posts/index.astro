@@ -2,9 +2,9 @@
 import { getEmDashCollection } from "emdash";
 import Base from "../../layouts/Base.astro";
 import { getImageUrl, formatDisplayDate } from "../../lib/afterword";
-import { PUBLIC_ARCHIVE_CACHE_CONTROL, getPostStringField } from "../../lib/emdash-content";
+import { getPostStringField } from "../../lib/emdash-content";
 
-Astro.response.headers.set("Cache-Control", PUBLIC_ARCHIVE_CACHE_CONTROL);
+
 
 const cursor = Astro.url.searchParams.get("cursor") || undefined;
 const { entries: posts, cacheHint, nextCursor } = await getEmDashCollection("posts", {
@@ -14,7 +14,7 @@ const { entries: posts, cacheHint, nextCursor } = await getEmDashCollection("pos
 	cursor,
 });
 
-Astro.cache.set(cacheHint);
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 const visiblePosts = posts.filter((post) => getPostStringField(post, "source_type") !== "earlier-web");
 ---
 

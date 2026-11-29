@@ -6,3 +6,4 @@ data.db
 .wrangler
 .DS_Store
 .tmp/
+.emdash/migrations.json

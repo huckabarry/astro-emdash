@@ -1,7 +1,7 @@
 ---
 import { getWidgetArea } from "emdash";
 import { env } from "cloudflare:workers";
-import WidgetRenderer from "./WidgetRenderer.astro";
+import { WidgetArea } from "emdash/ui";
 import { getLatestCheckin } from "../lib/checkins";
 import { getLatestTrack } from "../lib/media";
 import { getStatusFeedPage } from "../lib/status-feed";
@@ -132,9 +132,7 @@ function excerpt(value: string, maxLength = 160) {
 				<h2 class="sidebar-panel__title">{sidebarWidgetArea.label}</h2>
 			</div>
 			<div class="sidebar-widget-area">
-				{sidebarWidgetArea.widgets.map((widget) => (
-					<WidgetRenderer widget={widget} />
-				))}
+				<WidgetArea name="sidebar" />
 			</div>
 		</section>
 	) : null}
