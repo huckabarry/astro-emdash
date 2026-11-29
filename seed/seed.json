@@ -89,6 +89,23 @@
 					"label": "Content",
 					"type": "portableText",
 					"searchable": true
+				},
+				{
+					"slug": "layout",
+					"label": "Page sections",
+					"type": "blocks",
+					"validation": {
+						"allowedTypes": [
+							"field_notes",
+							"latest_track",
+							"recent_posts",
+							"photo_grid",
+							"status_updates",
+							"latest_checkin",
+							"rich_text"
+						],
+						"maxItems": 20
+					}
 				}
 			],
 			"urlPattern": "/pages/{slug}"
@@ -1521,5 +1538,191 @@
 			}
 		],
 		"posts": []
-	}
+	},
+	"blockTypes": [
+		{
+			"slug": "field_notes",
+			"label": "Field Notes",
+			"icon": "notebook",
+			"category": "Afterword",
+			"currentVersion": 1,
+			"versions": [
+				{
+					"version": 1,
+					"fields": [
+						{
+							"slug": "heading",
+							"label": "Heading",
+							"type": "string",
+							"defaultValue": "Field Notes"
+						},
+						{
+							"slug": "count",
+							"label": "Items",
+							"type": "integer",
+							"defaultValue": 6,
+							"validation": {
+								"min": 1,
+								"max": 24
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"slug": "latest_track",
+			"label": "Latest Track",
+			"icon": "music-note",
+			"category": "Afterword",
+			"currentVersion": 1,
+			"versions": [
+				{
+					"version": 1,
+					"fields": [
+						{
+							"slug": "heading",
+							"label": "Heading",
+							"type": "string",
+							"defaultValue": "Latest Track"
+						}
+					]
+				}
+			]
+		},
+		{
+			"slug": "recent_posts",
+			"label": "Latest Posts",
+			"icon": "article",
+			"category": "Afterword",
+			"currentVersion": 1,
+			"versions": [
+				{
+					"version": 1,
+					"fields": [
+						{
+							"slug": "heading",
+							"label": "Heading",
+							"type": "string",
+							"defaultValue": "Latest Posts"
+						},
+						{
+							"slug": "count",
+							"label": "Items",
+							"type": "integer",
+							"defaultValue": 6,
+							"validation": {
+								"min": 1,
+								"max": 24
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"slug": "photo_grid",
+			"label": "Recent Photos",
+			"icon": "image",
+			"category": "Afterword",
+			"currentVersion": 1,
+			"versions": [
+				{
+					"version": 1,
+					"fields": [
+						{
+							"slug": "heading",
+							"label": "Heading",
+							"type": "string",
+							"defaultValue": "Recent Photos"
+						},
+						{
+							"slug": "count",
+							"label": "Items",
+							"type": "integer",
+							"defaultValue": 6,
+							"validation": {
+								"min": 1,
+								"max": 24
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"slug": "status_updates",
+			"label": "Status",
+			"icon": "chat-circle",
+			"category": "Afterword",
+			"currentVersion": 1,
+			"versions": [
+				{
+					"version": 1,
+					"fields": [
+						{
+							"slug": "heading",
+							"label": "Heading",
+							"type": "string",
+							"defaultValue": "Status"
+						},
+						{
+							"slug": "count",
+							"label": "Items",
+							"type": "integer",
+							"defaultValue": 3,
+							"validation": {
+								"min": 1,
+								"max": 10
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"slug": "latest_checkin",
+			"label": "Latest Check-In",
+			"icon": "map-pin",
+			"category": "Afterword",
+			"currentVersion": 1,
+			"versions": [
+				{
+					"version": 1,
+					"fields": [
+						{
+							"slug": "heading",
+							"label": "Heading",
+							"type": "string",
+							"defaultValue": "Latest Check-In"
+						}
+					]
+				}
+			]
+		},
+		{
+			"slug": "rich_text",
+			"label": "Text Section",
+			"icon": "text-t",
+			"category": "Afterword",
+			"currentVersion": 1,
+			"versions": [
+				{
+					"version": 1,
+					"fields": [
+						{
+							"slug": "heading",
+							"label": "Heading",
+							"type": "string"
+						},
+						{
+							"slug": "body",
+							"label": "Body",
+							"type": "portableText"
+						}
+					]
+				}
+			]
+		}
+	]
 }

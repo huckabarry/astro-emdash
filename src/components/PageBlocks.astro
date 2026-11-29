@@ -1,0 +1,13 @@
+---
+import { Blocks } from "emdash/ui";
+import SectionBlock from "./SectionBlock.astro";
+import type { LayoutBlock } from "../lib/layout-blocks";
+interface Props { value: LayoutBlock[] }
+const { value } = Astro.props;
+const components = {
+  field_notes: SectionBlock, latest_track: SectionBlock, recent_posts: SectionBlock,
+  photo_grid: SectionBlock, status_updates: SectionBlock, latest_checkin: SectionBlock,
+  rich_text: SectionBlock,
+};
+---
+<div class="section-stack"><Blocks value={value} components={components} /></div>

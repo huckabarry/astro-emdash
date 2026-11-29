@@ -1,0 +1,223 @@
+---
+import { getEmDashCollection } from "emdash";
+import { Image, PortableText } from "emdash/ui";
+import { env } from "cloudflare:workers";
+import { getLatestTrack } from "../lib/media";
+import { getLatestCheckin } from "../lib/checkins";
+import { getStatusFeedPage } from "../lib/status-feed";
+import { getPostStringField, getResolvedPostTagSlugMap, PLANNING_TAG_SLUGS } from "../lib/emdash-content";
+import { formatDisplayDate } from "../lib/afterword";
+import type { LayoutBlock } from "../lib/layout-blocks";
+interface Props { value: LayoutBlock; index: number; blockKey: string }
+const { value } = Astro.props;
+const defaults: Record<string,string> = {field_notes:"Field Notes",latest_track:"Latest Track",recent_posts:"Latest Posts",photo_grid:"Recent Photos",status_updates:"Status",latest_checkin:"Latest Check-In",rich_text:""};
+const heading = value.heading?.trim() || defaults[value._type] || "";
+const count = Math.min(value._type === "status_updates" ? 10 : 24, Math.max(1, Number.isFinite(value.count) ? Math.floor(value.count!) : (value._type === "status_updates" ? 3 : 6)));
+const query = ["field_notes","recent_posts","photo_grid"].includes(value._type) ? await getEmDashCollection("posts",{status:"published",orderBy:{published_at:"desc"},limit:80}) : null;
+const visible = (query?.entries || []).filter(post => getPostStringField(post,"source_type") !== "earlier-web");
+const fieldNotesTagSlugMap = value._type === "field_notes" ? await getResolvedPostTagSlugMap(visible) : new Map<string,string[]>();
+const fieldNotesPosts = visible.filter(post => {
+  const tags = fieldNotesTagSlugMap.get(post.id) || [];
+  return !tags.includes("now") && !PLANNING_TAG_SLUGS.some(slug => tags.includes(slug));
+}).slice(0,count);
+const photos = visible.filter(post => post.data.featured_image).slice(0,count);
+const latestTrack = value._type === "latest_track" ? await getLatestTrack().catch(()=>null) : null;
+const statuses = value._type === "status_updates" ? (await getStatusFeedPage({limit:count}).catch(()=>null))?.statuses || [] : [];
+const checkin = value._type === "latest_checkin" ? await getLatestCheckin(env as unknown as Record<string,unknown>).catch(()=>null) : null;
+if (Astro.cache?.enabled) Astro.cache.set(false);
+---
+{value._type === "field_notes" && (<section class="section-block section-block-writing">
+			<h2 class="section-title">{heading}</h2>
+			{fieldNotesPosts.length ? (
+				<section class="blog-list">
+					{fieldNotesPosts.map((post) => {
+						const coverImage = post.data.featured_image;
+						return (
+							<article class="blog-row home-feature-row">
+								<a
+									class="blog-row__link home-feature-row__link"
+									href={`/posts/${post.id}`}
+									data-astro-prefetch="viewport"
+								>
+									{coverImage && (
+										<div class="home-feature-row__media">
+											<Image image={coverImage} class="home-feature-row__image" alt={coverImage.alt ?? post.data.title} sizes="(max-width: 640px) 40vw, 240px" loading="lazy" />
+										</div>
+									)}
+									<div class="home-feature-row__body">
+										<time class="blog-row__date" datetime={post.data.publishedAt?.toISOString()}>
+											{formatDisplayDate(post.data.publishedAt ?? undefined)}
+										</time>
+										<h3>{post.data.title}</h3>
+										<p>{post.data.excerpt}</p>
+									</div>
+								</a>
+							</article>
+						);
+					})}
+				</section>
+			) : (
+				<p class="empty-state">No field notes are available yet.</p>
+			)}
+			<div class="home-stream-tags">
+				<a class="tag-pill" href="/tags/field-notes" data-astro-prefetch="viewport">Field Notes</a>
+				<a class="home-updates__more-link" href="/field-notes" data-astro-prefetch="viewport">Read more field notes <span aria-hidden="true">→</span></a>
+			</div>
+		</section>)}
+{value._type === "latest_track" && (<section class="section-block section-block-track">
+			<div class="section-head">
+				<h2 class="section-title">{heading}</h2>
+				<a class="home-updates__more-link" href="/music" data-astro-prefetch="viewport">
+					More music <span aria-hidden="true">→</span>
+				</a>
+			</div>
+			<div class="home-track">
+				{latestTrack ? (
+					<article class="home-track-card">
+						{latestTrack.imageUrl ? (
+							<a class="home-track-card__cover" href={latestTrack.href}>
+								<img
+									class="home-track-card__image"
+									src={latestTrack.imageUrl}
+									alt={latestTrack.imageAlt || latestTrack.title}
+									loading="lazy"
+									decoding="async"
+								/>
+							</a>
+						) : null}
+						<div class="home-track-card__body">
+							<time class="home-track-card__meta" datetime={latestTrack.dateIso}>
+								{latestTrack.dateLabel}
+							</time>
+							<h3 class="home-track-card__title">
+								<a href={latestTrack.href}>{latestTrack.title}</a>
+							</h3>
+							{latestTrack.artist ? <p class="home-track-card__artist">{latestTrack.artist}</p> : null}
+							{latestTrack.summary ? <p class="home-track-card__summary">{latestTrack.summary}</p> : null}
+							<div class="home-track-card__actions">
+								<a class="tag-pill mixed-feed__action" href={latestTrack.href}>Open entry</a>
+								{latestTrack.links.map((link) => (
+									<a
+										class="tag-pill mixed-feed__action"
+										href={link.url}
+										target={link.external ? "_blank" : undefined}
+										rel={link.external ? "noreferrer" : undefined}
+									>
+										{link.label}
+									</a>
+								))}
+							</div>
+							{latestTrack.embedUrl ? (
+								<div class="home-track-card__embed">
+									<iframe
+										class="home-track-card__embed-frame"
+										title={`Listen to ${latestTrack.title}`}
+										src={latestTrack.embedUrl}
+										loading="lazy"
+										allow="autoplay *; encrypted-media *; fullscreen *; clipboard-write"
+										sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-top-navigation-by-user-activation"
+									></iframe>
+								</div>
+							) : latestTrack.audioUrl ? (
+								<div class="home-track-card__audio">
+									<audio
+										controls
+										preload="none"
+										src={latestTrack.audioUrl}
+										aria-label={`Preview ${latestTrack.title}`}
+									></audio>
+								</div>
+							) : null}
+						</div>
+					</article>
+				) : (
+					<p class="empty-state">No recent tracks are available yet.</p>
+				)}
+			</div>
+		</section>)}
+{value._type === "recent_posts" && <section class="section-block"><h2 class="section-title">{heading}</h2><ul class="post-list">{visible.slice(0,count).map(post=><li><a href={`/posts/${post.id}`}>{post.data.title}</a> <time>{formatDisplayDate(post.data.publishedAt)}</time></li>)}</ul><a href="/posts">All posts →</a></section>}
+{value._type === "photo_grid" && <section class="section-block"><h2 class="section-title">{heading}</h2><div class="native-photo-grid">{photos.map(post=><a href={`/posts/${post.id}`}><Image image={post.data.featured_image} alt={post.data.featured_image?.alt ?? post.data.title} sizes="(max-width: 640px) 48vw, 30vw" loading="lazy" /></a>)}</div><a href="/gallery">All photos →</a></section>}
+{value._type === "status_updates" && <section class="section-block"><h2 class="section-title">{heading}</h2>{statuses.length ? statuses.slice(0,count).map(status=><article class="blog-row"><p>{status.text}</p><a href={`/status/${status.slug}`}>{formatDisplayDate(status.date)}</a></article>) : <p>No recent public updates.</p>}<a href="/status">All status updates →</a></section>}
+{value._type === "latest_checkin" && <section class="section-block"><h2 class="section-title">{heading}</h2>{checkin ? <article><a href={checkin.canonicalPath || "/check-ins"}>{checkin.name}</a><p>{formatDisplayDate(checkin.visitedAt)}</p></article> : <p>No recent public check-ins.</p>}<a href="/check-ins">All check-ins →</a></section>}
+{value._type === "rich_text" && <section class="section-block">{heading && <h2 class="section-title">{heading}</h2>}<div class="entry__content"><PortableText value={value.body} /></div></section>}
+<style>
+		.home-track-card {
+			display: grid;
+			gap: 1rem;
+		}
+
+		.home-track-card__cover {
+			display: block;
+			text-decoration: none;
+		}
+
+		.home-track-card__image {
+			display: block;
+			width: min(100%, 18rem);
+			border-radius: 0.7rem;
+		}
+
+		.home-track-card__body {
+			display: grid;
+			gap: 0.8rem;
+		}
+
+		.home-track-card__meta {
+			color: var(--muted);
+			font-size: 0.8rem;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
+		}
+
+		.home-track-card__title {
+			margin: 0;
+			font-size: clamp(1.35rem, 2vw, 1.75rem);
+			line-height: 1.15;
+		}
+
+		.home-track-card__title a {
+			color: var(--text);
+			text-decoration: none;
+		}
+
+		.home-track-card__artist,
+		.home-track-card__summary {
+			margin: 0;
+		}
+
+		.home-track-card__artist {
+			color: var(--muted);
+		}
+
+		.home-track-card__summary {
+			line-height: 1.65;
+		}
+
+		.home-track-card__actions {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.55rem;
+		}
+
+		.home-track-card__embed {
+			width: 100%;
+		}
+
+		.home-track-card__embed-frame {
+			display: block;
+			width: 100%;
+			min-height: 190px;
+			border: 0;
+			border-radius: 0.7rem;
+			background: color-mix(in srgb, var(--surface) 26%, transparent);
+		}
+
+		.home-track-card__audio audio {
+			width: 100%;
+		}
+	</style>
+<style>
+.native-photo-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; margin-bottom:1rem }
+.native-photo-grid :global(img) { width:100%; height:auto; display:block; }
+@media(max-width:640px) {.native-photo-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>

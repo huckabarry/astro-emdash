@@ -37,7 +37,8 @@
 		"turndown": "^7.2.4",
 		"upng-js": "^2.1.0",
 		"y-protocols": "^1.0.7",
-		"yjs": "^13.6.30"
+		"yjs": "^13.6.30",
+		"@emdash-cms/auth-atproto": "0.2.52"
 	},
 	"devDependencies": {
 		"@astrojs/check": "0.9.10",

@@ -20,6 +20,7 @@
 	"assets": {
 		"directory": "./dist",
 	},
+	"worker_loaders": [{ "binding": "LOADER" }],
 	"kv_namespaces": [
 		{ "binding": "SESSION", "id": "b073c43e3f16401eb2beb6f384765a69" }
 	],
