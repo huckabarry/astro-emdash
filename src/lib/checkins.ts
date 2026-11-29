@@ -1,11 +1,6 @@
-import { fetchWithTimeout } from "./network";
-
-const CHECKINS_API_URL = "https://sync.afterword.blog/api/checkins";
-const DEFAULT_CHECKIN_PAGE_SIZE = 20;
-const CHECKINS_FETCH_TIMEOUT_MS = 2_500;
-const CHECKINS_CACHE_TTL_MS = 60_000;
-
-type RuntimeEnv = Record<string, unknown>;
+import {activityPage,allActivity,activityBySlug,activitySlug,type ActivityEntry} from "./activity-query";
+import {array,object,str,webUrl,date,coord} from "./activity-values";
+type RuntimeEnv = Record<string,unknown>;
 
 export type CheckinItem = {
 	id: string;
@@ -43,244 +38,23 @@ export type CheckinPage = {
 	nextCursor: string | null;
 };
 
-type SerializedCheckinItem = Omit<CheckinItem, "createdAt" | "visitedAt"> & {
-	createdAt: string;
-	visitedAt: string;
-};
 
-type CachedCheckinList = {
-	expiresAt: number;
-	items: CheckinItem[];
-};
-
-type CachedCheckinPage = {
-	expiresAt: number;
-	page: CheckinPage;
-};
-
-function normalizeString(value: unknown) {
-	return String(value || "").trim();
+function toCheckin(entry:ActivityEntry):CheckinItem|null {
+  const d=entry.data,r=object(d.source_record),visitedAt=date(d.visited_at)||date(d.publishedAt);
+  if(!visitedAt||d.visibility!=="public")return null;
+  const slug=activitySlug(entry),latitude=coord(d.latitude,90),longitude=coord(d.longitude,180);
+  const locality=str(d.locality),region=str(d.region),country=str(d.country);
+  const photoUrls=array(d.photos).map(object).map(p=>webUrl(p.url)).filter(Boolean);
+  const map=latitude!==null&&longitude!==null;
+  const params=new URLSearchParams({lat:String(latitude),lng:String(longitude)});
+  return {id:entry.id,uri:str(d.source_uri),cid:str(d.source_cid),slug,canonicalPath:`/check-ins/${encodeURIComponent(slug)}`,name:str(d.title)||"Check-in",note:str(d.note),excerpt:str(r.excerpt)||str(d.note),address:str(d.address),locality,region,country,place:[locality,region,country].filter(Boolean).join(", "),timezone:str(r.timezone),latitude,longitude,website:webUrl(r.website),venueCategory:str(d.venue_category),visibility:"public",tags:array(r.tags).map(str).filter(Boolean),createdAt:date(r.createdAt)||visitedAt,visitedAt,coverImage:photoUrls[0]||null,photoUrls,mapEmbedUrl:map?`https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}`:null,appleMapsUrl:map?`https://maps.apple.com/?ll=${latitude},${longitude}`:null,mapPreviewPath:map?`/check-ins/map/${encodeURIComponent(slug)}?${params}`:null,imported:Boolean(d.source_uri)};
 }
-
-function getCheckinsApiBaseUrl(env: RuntimeEnv) {
-	return normalizeString(env.CHECKINS_API_URL || env.SYNC_SITE_URL || CHECKINS_API_URL).replace(/\/+$/, "");
+export async function getCheckins(_env:RuntimeEnv):Promise<CheckinItem[]>{
+  return (await allActivity("checkins")).flatMap(e=>{const item=toCheckin(e);return item?[item]:[];});
 }
-
-function hydrateSerializedCheckin(item: SerializedCheckinItem): CheckinItem {
-	return {
-		...item,
-		createdAt: new Date(item.createdAt),
-		visitedAt: new Date(item.visitedAt),
-	};
+export async function getCheckinsPage(_env:RuntimeEnv,{limit=20,cursor=null}:{limit?:number;cursor?:string|null}={}):Promise<CheckinPage>{
+  const page=await activityPage("checkins",Math.max(1,Math.min(Math.floor(limit),40)),cursor);
+  return {items:page.entries.flatMap(e=>{const item=toCheckin(e);return item?[item]:[];}),nextCursor:page.nextCursor};
 }
-
-function getCheckinsCache() {
-	const scope = globalThis as typeof globalThis & {
-		__afterwordAstroCheckinsCache?: CachedCheckinList | null;
-		__afterwordAstroCheckinsPromise?: Promise<CheckinItem[]> | null;
-		__afterwordAstroCheckinsPageCache?: Map<string, CachedCheckinPage>;
-		__afterwordAstroLatestCheckinCache?: { expiresAt: number; item: CheckinItem | null } | null;
-		__afterwordAstroLatestCheckinPromise?: Promise<CheckinItem | null> | null;
-	};
-
-	if (!("__afterwordAstroCheckinsCache" in scope)) {
-		scope.__afterwordAstroCheckinsCache = null;
-		scope.__afterwordAstroCheckinsPromise = null;
-		scope.__afterwordAstroLatestCheckinCache = null;
-		scope.__afterwordAstroLatestCheckinPromise = null;
-	}
-
-	if (!scope.__afterwordAstroCheckinsPageCache) {
-		scope.__afterwordAstroCheckinsPageCache = new Map();
-	}
-
-	return scope;
-}
-
-function buildPageCacheKey(limit: number, cursor: string | null) {
-	return JSON.stringify({ limit, cursor: cursor || null });
-}
-
-function sliceCheckinsPage(items: CheckinItem[], limit: number, cursor: string | null): CheckinPage {
-	const normalizedCursor = normalizeString(cursor) || null;
-	const startIndex = normalizedCursor
-		? Math.max(
-				0,
-				items.findIndex((item) => item.slug === normalizedCursor || item.id === normalizedCursor) + 1,
-		  )
-		: 0;
-	const pageItems = items.slice(startIndex, startIndex + limit);
-	const nextItem = items[startIndex + limit] || null;
-
-	return {
-		items: pageItems,
-		nextCursor: nextItem?.slug || nextItem?.id || null,
-	};
-}
-
-async function fetchCheckinsApiPage(
-	env: RuntimeEnv,
-	{ limit, cursor }: { limit: number; cursor?: string | null },
-): Promise<CheckinPage> {
-	const params = new URLSearchParams({
-		limit: String(limit),
-	});
-
-	if (cursor) {
-		params.set("cursor", cursor);
-	}
-
-	const response = await fetchWithTimeout(
-		`${getCheckinsApiBaseUrl(env)}?${params.toString()}`,
-		{
-			headers: { accept: "application/json" },
-		},
-		CHECKINS_FETCH_TIMEOUT_MS,
-	);
-
-	if (!response.ok) {
-		throw new Error(`check-ins API request failed with ${response.status}`);
-	}
-
-	const payload = (await response.json()) as {
-		items?: SerializedCheckinItem[];
-		pageInfo?: { nextCursor?: string | null };
-	};
-
-	return {
-		items: Array.isArray(payload.items) ? payload.items.map((item) => hydrateSerializedCheckin(item)) : [],
-		nextCursor: normalizeString(payload.pageInfo?.nextCursor) || null,
-	};
-}
-
-async function fetchAllCheckinsFromApi(env: RuntimeEnv) {
-	const items: CheckinItem[] = [];
-	const seen = new Set<string>();
-	let cursor: string | null = null;
-
-	for (;;) {
-		const page = await fetchCheckinsApiPage(env, { limit: 100, cursor });
-
-		for (const item of page.items) {
-			const key = String(item.canonicalPath || item.slug || item.id).trim();
-			if (!key || seen.has(key)) continue;
-			seen.add(key);
-			items.push(item);
-		}
-
-		if (!page.nextCursor) {
-			break;
-		}
-
-		cursor = page.nextCursor;
-	}
-
-	return items.sort((a, b) => b.visitedAt.getTime() - a.visitedAt.getTime());
-}
-
-export async function getCheckins(env: RuntimeEnv) {
-	const scope = getCheckinsCache();
-	const cached = scope.__afterwordAstroCheckinsCache;
-	if (cached && cached.expiresAt > Date.now()) {
-		return cached.items;
-	}
-
-	if (!scope.__afterwordAstroCheckinsPromise) {
-		scope.__afterwordAstroCheckinsPromise = fetchAllCheckinsFromApi(env)
-			.then((items) => {
-				scope.__afterwordAstroCheckinsCache = {
-					expiresAt: Date.now() + CHECKINS_CACHE_TTL_MS,
-					items,
-				};
-				return items;
-			})
-			.finally(() => {
-				scope.__afterwordAstroCheckinsPromise = null;
-			});
-	}
-
-	try {
-		return await scope.__afterwordAstroCheckinsPromise;
-	} catch (error) {
-		if (cached?.items.length) {
-			console.warn("[checkins] Returning stale cached check-ins after API failure:", error);
-			return cached.items;
-		}
-
-		console.warn("[checkins] Returning empty check-in list after API failure:", error);
-		return [];
-	}
-}
-
-export async function getCheckinsPage(
-	env: RuntimeEnv,
-	{ limit = DEFAULT_CHECKIN_PAGE_SIZE, cursor = null }: { limit?: number; cursor?: string | null } = {},
-): Promise<CheckinPage> {
-	const normalizedLimit = Math.max(1, Math.min(Math.floor(limit), 40));
-	const normalizedCursor = normalizeString(cursor) || null;
-	const cacheKey = buildPageCacheKey(normalizedLimit, normalizedCursor);
-	const scope = getCheckinsCache();
-	const cachedPage = scope.__afterwordAstroCheckinsPageCache?.get(cacheKey);
-
-	if (cachedPage && cachedPage.expiresAt > Date.now()) {
-		return cachedPage.page;
-	}
-
-	try {
-		const page = await fetchCheckinsApiPage(env, {
-			limit: normalizedLimit,
-			cursor: normalizedCursor,
-		});
-
-		scope.__afterwordAstroCheckinsPageCache?.set(cacheKey, {
-			expiresAt: Date.now() + CHECKINS_CACHE_TTL_MS,
-			page,
-		});
-		return page;
-	} catch (error) {
-		if (cachedPage?.page.items.length) {
-			console.warn("[checkins] Returning stale cached page after API failure:", error);
-			return cachedPage.page;
-		}
-
-		const items = await getCheckins(env);
-		if (items.length) {
-			return sliceCheckinsPage(items, normalizedLimit, normalizedCursor);
-		}
-
-		console.warn("[checkins] Returning empty check-in page after API failure:", error);
-		return {
-			items: [],
-			nextCursor: null,
-		};
-	}
-}
-
-export async function getLatestCheckin(env: RuntimeEnv) {
-	const scope = getCheckinsCache();
-	if (scope.__afterwordAstroLatestCheckinCache && scope.__afterwordAstroLatestCheckinCache.expiresAt > Date.now()) {
-		return scope.__afterwordAstroLatestCheckinCache.item;
-	}
-
-	if (!scope.__afterwordAstroLatestCheckinPromise) {
-		scope.__afterwordAstroLatestCheckinPromise = getCheckinsPage(env, { limit: 1 })
-			.then((page) => {
-				const item = page.items[0] || null;
-				scope.__afterwordAstroLatestCheckinCache = {
-					expiresAt: Date.now() + CHECKINS_CACHE_TTL_MS,
-					item,
-				};
-				return item;
-			})
-			.finally(() => {
-				scope.__afterwordAstroLatestCheckinPromise = null;
-			});
-	}
-
-	return scope.__afterwordAstroLatestCheckinPromise;
-}
-
-export async function getCheckinBySlug(env: RuntimeEnv, slug: string) {
-	const checkins = await getCheckins(env);
-	return checkins.find((item) => item.slug === slug) || null;
-}
+export async function getLatestCheckin(env:RuntimeEnv){return (await getCheckinsPage(env,{limit:1})).items[0]||null;}
+export async function getCheckinBySlug(_env:RuntimeEnv,slug:string){const e=await activityBySlug("checkins",slug);return e?toCheckin(e):null;}

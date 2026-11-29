@@ -2,7 +2,7 @@
 export const prerender = false;
 import { search, SearchUnavailableError, type SearchResponse } from "emdash";
 import Base from "../layouts/Base.astro";
-import { searchPath } from "../lib/native-content";
+import { searchPath, searchableCollections, visibleSearchResults } from "../lib/native-content";
 const query = Astro.url.searchParams.get("q")?.trim().slice(0, 200) || "";
 const cursor = Astro.url.searchParams.get("cursor") || undefined;
 let response: SearchResponse = { items: [] };
@@ -10,7 +10,8 @@ let unavailable = false;
 Astro.response.headers.set("Cache-Control", "private, no-store");
 if (query) {
   try {
-    response = await search(query, { collections: ["posts", "pages"], status: "published", limit: 30, cursor });
+    response = await search(query, { collections: searchableCollections, status: "published", limit: 30, cursor });
+    response.items = await visibleSearchResults(response.items);
   } catch (error) {
     if (!(error instanceof SearchUnavailableError)) throw error;
     unavailable = true;
@@ -19,7 +20,7 @@ if (query) {
 ---
 <Base title={query ? `Search: ${query}` : "Search"} description="Search Afterword" robots="noindex, follow">
   <div class="search-page">
-    <header class="page-header"><h1 class="section-title">Search</h1><p>Search the full archive of published posts and pages.</p></header>
+    <header class="page-header"><h1 class="section-title">Search</h1><p>Search published writing and personal activity.</p></header>
     <form method="get" action="/search" class="search-form" role="search">
       <label for="afterword-search">Search Afterword</label>
       <input id="afterword-search" type="search" name="q" value={query} class="search-input" maxlength="200" />
