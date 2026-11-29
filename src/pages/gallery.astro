@@ -44,7 +44,7 @@ type GalleryPhoto = {
 	alt: string | null;
 	width: number | null;
 	height: number | null;
-	nativeImage: { id: string; src: string; width?: number; height?: number; alt?: string; meta?: Record<string,unknown> } | null;
+	nativeImage: { id: string; src: string; width?: number; height?: number; alt?: string; focalX?: number; focalY?: number; meta?: Record<string,unknown> } | null;
 };
 
 function sanitizeSegment(value: string) {
@@ -124,7 +124,7 @@ function buildPhoto(post: GalleryPost, image: unknown, imageIndex = 0): GalleryP
 	const media = image as Record<string,unknown>;
 	const source = new URL(sourceUrl, Astro.url.origin);
 	const local = source.origin === Astro.url.origin && source.pathname.startsWith("/_emdash/api/media/file/");
-	const nativeImage = local ? { id: typeof media.id === "string" ? media.id : source.pathname.split("/").at(-1) || "", src: sourceUrl, width: width || undefined, height: height || undefined, alt: getImageAlt(image, post.data.title || ""), ...(media.meta && typeof media.meta === "object" ? {meta: media.meta as Record<string,unknown>} : {}) } : null;
+	const nativeImage = local ? { id: typeof media.id === "string" ? media.id : source.pathname.split("/").at(-1) || "", src: sourceUrl, width: width || undefined, height: height || undefined, alt: getImageAlt(image, post.data.title || ""), ...(typeof media.focalX === "number" ? {focalX: media.focalX} : {}), ...(typeof media.focalY === "number" ? {focalY: media.focalY} : {}), ...(media.meta && typeof media.meta === "object" ? {meta: media.meta as Record<string,unknown>} : {}) } : null;
 	const postTitle = post.data.title ?? "Untitled";
 	const publishedAt = post.data.publishedAt ? new Date(post.data.publishedAt) : null;
 	const normalizedPublishedAt =
