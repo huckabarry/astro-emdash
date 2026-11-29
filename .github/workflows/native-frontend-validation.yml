@@ -1,7 +1,7 @@
 name: Validate EmDash frontend
 on:
   push:
-    branches: [main, native-personal-collections-20261129]
+    branches: [main, native-activity-readers-20261129]
   pull_request:
     branches: [main]
 permissions:
@@ -20,6 +20,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec emdash seed --validate
       - run: node scripts/test-native-image-fallback.mjs
+      - run: node --experimental-strip-types scripts/test-native-activity.mjs
       - run: pnpm run typecheck && pnpm run build
       - name: Rehearse page-block schema in disposable local database
         run: |

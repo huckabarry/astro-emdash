@@ -1,9 +1,5 @@
-import { fetchWithTimeout } from "./network";
-
-const STATUS_API_BASE_URL = "https://sync.afterword.blog";
-const DEFAULT_LIMIT = 20;
-const STATUS_CACHE_TTL_MS = 60_000;
-const STATUS_FETCH_TIMEOUT_MS = 2_500;
+import {activityPage,activityBySlug,activitySlug,type ActivityEntry} from "./activity-query";
+import {array,object,str,webUrl,date,renderStatusText} from "./activity-values";
 
 export type StatusFeedImage = {
 	thumb: string;
@@ -78,201 +74,24 @@ export type StatusFeedPage = {
 	limit: number;
 };
 
-type SerializedStatusFeedImage = StatusFeedImage;
-type SerializedStatusFeedExternal = StatusFeedExternal;
-type SerializedStatusFeedVideo = StatusFeedVideo;
 
-type SerializedStatusFeedQuotedPost = Omit<StatusFeedQuotedPost, "date"> & {
-	date: string;
-	images: SerializedStatusFeedImage[];
-	external: SerializedStatusFeedExternal | null;
-	video: SerializedStatusFeedVideo | null;
-};
-
-type SerializedStatusFeedReplyTo = StatusFeedReplyTo;
-
-type SerializedStatusFeedItem = Omit<StatusFeedItem, "date" | "quotedPost" | "replyTo" | "replies"> & {
-	date: string;
-	images: SerializedStatusFeedImage[];
-	external: SerializedStatusFeedExternal | null;
-	video: SerializedStatusFeedVideo | null;
-	quotedPost: SerializedStatusFeedQuotedPost | null;
-	replyTo: SerializedStatusFeedReplyTo | null;
-	replies: SerializedStatusFeedItem[];
-};
-
-type SerializedStatusFeedPage = {
-	statuses: SerializedStatusFeedItem[];
-	cursor: string | null;
-	limit: number;
-};
-
-type StatusFeedCacheEntry = {
-	expiresAt: number;
-	page: StatusFeedPage;
-};
-
-function normalizeString(value: unknown) {
-	return String(value || "").trim();
+function toStatus(entry:ActivityEntry):StatusFeedItem|null {
+  const d=entry.data, created=date(d.posted_at)||date(d.publishedAt);
+  if(!created)return null;
+  const slug=activitySlug(entry), uri=str(d.post_uri), url=webUrl(d.post_url);
+  const handle=(()=>{try{return decodeURIComponent(new URL(url).pathname.split("/")[2]||"");}catch{return "afterword.blog";}})();
+  const images=array(d.images).map(object).flatMap(i=>{const fullsize=webUrl(i.fullsize),thumb=webUrl(i.thumb)||fullsize;return fullsize?[{fullsize,thumb,alt:str(i.alt)}]:[];});
+  const card=object(d.link_card), link=webUrl(card.url||card.uri);
+  const external=link?{uri:link,title:str(card.title),description:str(card.description),domain:new URL(link).hostname,thumb:webUrl(card.thumb)}:null;
+  const text=str(d.text);
+  return {id:entry.id,uri,slug,text,html:renderStatusText(text,d.segments),date:created,blueskyUrl:url||"https://bsky.app",displayName:"Bryan Barry",handle,avatar:"/assets/images/status-avatar.jpg",isReply:false,replyCount:0,repostCount:0,quoteCount:0,likeCount:0,images,external,video:null,quotedPost:null,replyTo:null,replies:[]};
 }
-
-function getStatusApiBaseUrl() {
-	return normalizeString(process.env.STATUS_API_URL || process.env.SYNC_SITE_URL || STATUS_API_BASE_URL).replace(
-		/\/+$/,
-		"",
-	);
+export async function getStatusFeedPage(options?:{cursor?:string|null;limit?:number;includeReplies?:boolean}):Promise<StatusFeedPage>{
+  const limit=Math.max(1,Math.min(Math.floor(options?.limit??20),40));
+  const page=await activityPage("bluesky",limit,options?.cursor);
+  return {statuses:page.entries.flatMap(e=>{const item=toStatus(e);return item?[item]:[];}),cursor:page.nextCursor,limit};
 }
-
-function getStatusPageCache() {
-	const scope = globalThis as typeof globalThis & {
-		__afterwordAstroStatusFeedCache?: Map<string, StatusFeedCacheEntry>;
-		__afterwordAstroStatusBySlugCache?: Map<string, { expiresAt: number; post: StatusFeedItem | null }>;
-	};
-
-	if (!scope.__afterwordAstroStatusFeedCache) {
-		scope.__afterwordAstroStatusFeedCache = new Map();
-	}
-
-	if (!scope.__afterwordAstroStatusBySlugCache) {
-		scope.__afterwordAstroStatusBySlugCache = new Map();
-	}
-
-	return scope;
-}
-
-function hydrateQuotedPost(post: SerializedStatusFeedQuotedPost | null): StatusFeedQuotedPost | null {
-	if (!post) return null;
-	return {
-		...post,
-		date: new Date(post.date),
-	};
-}
-
-function hydrateStatusItem(item: SerializedStatusFeedItem): StatusFeedItem {
-	return {
-		...item,
-		date: new Date(item.date),
-		quotedPost: hydrateQuotedPost(item.quotedPost),
-		replyTo: item.replyTo,
-		replies: Array.isArray(item.replies) ? item.replies.map((reply) => hydrateStatusItem(reply)) : [],
-	};
-}
-
-async function fetchStatusFeedPageFromApi(options?: {
-	cursor?: string | null;
-	limit?: number;
-	includeReplies?: boolean;
-}) {
-	const limit = Math.max(1, Math.min(Math.floor(options?.limit ?? DEFAULT_LIMIT), 40));
-	const cursor = normalizeString(options?.cursor) || null;
-	const includeReplies = Boolean(options?.includeReplies);
-	const cacheKey = `${limit}:${cursor || "first"}:${includeReplies ? "with-replies" : "no-replies"}`;
-	const scope = getStatusPageCache();
-	const cached = scope.__afterwordAstroStatusFeedCache?.get(cacheKey);
-
-	if (cached && cached.expiresAt > Date.now()) {
-		return cached.page;
-	}
-
-	const endpoint = new URL(`${getStatusApiBaseUrl()}/api/status`);
-	endpoint.searchParams.set("limit", String(limit));
-	if (cursor) endpoint.searchParams.set("cursor", cursor);
-	if (includeReplies) endpoint.searchParams.set("includeReplies", "true");
-
-	try {
-		const response = await fetchWithTimeout(
-			endpoint,
-			{ headers: { accept: "application/json" } },
-			STATUS_FETCH_TIMEOUT_MS,
-		);
-
-		if (!response.ok) {
-			throw new Error(`Status API request failed with ${response.status}`);
-		}
-
-		const payload = (await response.json()) as SerializedStatusFeedPage;
-		const page: StatusFeedPage = {
-			statuses: Array.isArray(payload.statuses) ? payload.statuses.map((item) => hydrateStatusItem(item)) : [],
-			cursor: normalizeString(payload.cursor) || null,
-			limit: Number.isFinite(payload.limit) ? Number(payload.limit) : limit,
-		};
-
-		scope.__afterwordAstroStatusFeedCache?.set(cacheKey, {
-			expiresAt: Date.now() + STATUS_CACHE_TTL_MS,
-			page,
-		});
-
-		return page;
-	} catch (error) {
-		if (cached) {
-			console.warn(`[status] Returning stale cached feed page for ${cacheKey}:`, error);
-			return cached.page;
-		}
-
-		console.warn(`[status] Returning empty feed page for ${cacheKey}:`, error);
-		return {
-			statuses: [],
-			cursor: null,
-			limit,
-		};
-	}
-}
-
-export async function getStatusFeedPage(options?: {
-	cursor?: string | null;
-	limit?: number;
-	includeReplies?: boolean;
-}) {
-	return fetchStatusFeedPageFromApi(options);
-}
-
-export async function getStatusBySlug(slug: string) {
-	const normalizedSlug = normalizeString(slug);
-	if (!normalizedSlug) {
-		return null;
-	}
-
-	const scope = getStatusPageCache();
-	const cached = scope.__afterwordAstroStatusBySlugCache?.get(normalizedSlug);
-	if (cached && cached.expiresAt > Date.now()) {
-		return cached.post;
-	}
-
-	const endpoint = new URL(`${getStatusApiBaseUrl()}/api/status/${encodeURIComponent(normalizedSlug)}`);
-
-	try {
-		const response = await fetchWithTimeout(
-			endpoint,
-			{ headers: { accept: "application/json" } },
-			STATUS_FETCH_TIMEOUT_MS,
-		);
-
-		if (response.status === 404) {
-			scope.__afterwordAstroStatusBySlugCache?.set(normalizedSlug, {
-				expiresAt: Date.now() + STATUS_CACHE_TTL_MS,
-				post: null,
-			});
-			return null;
-		}
-
-		if (!response.ok) {
-			throw new Error(`Status detail API request failed with ${response.status}`);
-		}
-
-		const payload = (await response.json()) as { post?: SerializedStatusFeedItem | null };
-		const post = payload.post ? hydrateStatusItem(payload.post) : null;
-		scope.__afterwordAstroStatusBySlugCache?.set(normalizedSlug, {
-			expiresAt: Date.now() + STATUS_CACHE_TTL_MS,
-			post,
-		});
-		return post;
-	} catch (error) {
-		if (cached) {
-			console.warn(`[status] Returning stale cached status post for ${normalizedSlug}:`, error);
-			return cached.post;
-		}
-
-		console.warn(`[status] Returning empty status post for ${normalizedSlug}:`, error);
-		return null;
-	}
+export async function getStatusBySlug(slug:string):Promise<StatusFeedItem|null>{
+  const entry=await activityBySlug("bluesky",slug);
+  return entry?toStatus(entry):null;
 }
