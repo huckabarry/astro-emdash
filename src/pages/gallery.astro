@@ -1,5 +1,6 @@
 ---
 import { getEmDashCollection } from "emdash";
+import { Image } from "emdash/ui";
 import Base from "../layouts/Base.astro";
 import { getImageAlt, getImageUrl, getPortableTextImages } from "../lib/afterword";
 import {
@@ -43,6 +44,7 @@ type GalleryPhoto = {
 	alt: string | null;
 	width: number | null;
 	height: number | null;
+	nativeImage: { id: string; src: string; width?: number; height?: number; alt?: string; meta?: Record<string,unknown> } | null;
 };
 
 function sanitizeSegment(value: string) {
@@ -119,6 +121,10 @@ function buildPhoto(post: GalleryPost, image: unknown, imageIndex = 0): GalleryP
 	if (!sourceUrl) return null;
 
 	const { width, height } = getImageDimensions(image);
+	const media = image as Record<string,unknown>;
+	const source = new URL(sourceUrl, Astro.url.origin);
+	const local = source.origin === Astro.url.origin && source.pathname.startsWith("/_emdash/api/media/file/");
+	const nativeImage = local ? { id: typeof media.id === "string" ? media.id : source.pathname.split("/").at(-1) || "", src: sourceUrl, width: width || undefined, height: height || undefined, alt: getImageAlt(image, post.data.title || ""), ...(media.meta && typeof media.meta === "object" ? {meta: media.meta as Record<string,unknown>} : {}) } : null;
 	const postTitle = post.data.title ?? "Untitled";
 	const publishedAt = post.data.publishedAt ? new Date(post.data.publishedAt) : null;
 	const normalizedPublishedAt =
@@ -130,7 +136,8 @@ function buildPhoto(post: GalleryPost, image: unknown, imageIndex = 0): GalleryP
 		postTitle,
 		postPublishedAt: normalizedPublishedAt,
 		displayUrl: getGalleryVariantUrl(post, image, "thumb", sourceUrl, imageIndex),
-		lightboxUrl: getGalleryVariantUrl(post, image, "large", sourceUrl, imageIndex),
+		lightboxUrl: local ? sourceUrl : getGalleryVariantUrl(post, image, "large", sourceUrl, imageIndex),
+		nativeImage,
 		thumbSmUrl: getGalleryVariantUrl(post, image, "thumb-sm", sourceUrl, imageIndex),
 		thumbMdUrl: getGalleryVariantUrl(post, image, "thumb-md", sourceUrl, imageIndex),
 		alt: getImageAlt(image, postTitle),
@@ -201,7 +208,7 @@ const visiblePhotos = photos.slice(0, GALLERY_INITIAL_PHOTO_LIMIT);
 					data-lightbox-index={index}
 					aria-label={`Open ${photo.postTitle}`}
 				>
-					<img
+					{photo.nativeImage ? <Image image={photo.nativeImage} class="photo-card__image" alt={photo.alt || photo.postTitle} sizes="(max-width: 640px) 48vw, 31vw" loading="lazy" decoding="async" /> : <img
 						class="photo-card__image"
 						src={photo.displayUrl}
 						srcset={`${photo.thumbSmUrl} 360w, ${photo.thumbMdUrl} 720w, ${photo.displayUrl} 1080w`}
@@ -211,7 +218,7 @@ const visiblePhotos = photos.slice(0, GALLERY_INITIAL_PHOTO_LIMIT);
 						height={photo.height || undefined}
 						loading="lazy"
 						decoding="async"
-					/>
+					/>}
 					<span class="photo-card__overlay">
 						<span class="photo-card__title">{photo.postTitle}</span>
 						<span class="photo-card__meta">
@@ -266,7 +273,7 @@ const visiblePhotos = photos.slice(0, GALLERY_INITIAL_PHOTO_LIMIT);
 					lightboxUrl: photo.lightboxUrl,
 					alt: photo.alt || photo.postTitle,
 				})),
-		)}
+		).replaceAll("<", "\\u003c")}
 	></script>
 
 	<script is:inline>

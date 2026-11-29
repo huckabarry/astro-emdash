@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 import cloudflare from "@astrojs/cloudflare";
 import { cacheCloudflare } from "@astrojs/cloudflare/cache";
 import react from "@astrojs/react";
-import { d1, r2 } from "@emdash-cms/cloudflare";
+import { d1, r2, sandbox } from "@emdash-cms/cloudflare";
+import { atproto as atmosphereAuth } from "@emdash-cms/auth-atproto";
 import { embedsPlugin } from "@emdash-cms/plugin-embeds";
 import { formsPlugin } from "@emdash-cms/plugin-forms";
 import webhookNotifierPlugin from "@emdash-cms/plugin-webhook-notifier";
@@ -102,6 +103,9 @@ export default defineConfig({
 		emdash({
 			siteUrl: "https://afterword.blog",
 			toolbar: "client",
+			// Keep existing login and restrict the new provider to the configured owner DID.
+			authProviders: [atmosphereAuth({ allowedDIDs: ["did:plc:vt4k6d3e5rjw65cuzaf3nufq"], defaultRole: 10 })],
+			sandboxRunner: sandbox(),
 			database: d1({ binding: "DB", session: "auto", coalesce: true }),
 			storage: r2({ binding: "MEDIA" }),
 			plugins: [

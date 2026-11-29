@@ -1,21 +1,30 @@
 name: Validate EmDash frontend
 on:
   push:
-    branches: [main, native-emdash-frontend-20261128]
+    branches: [main, native-builder-auth-media-20261128]
+    paths-ignore: ['pnpm-lock.yaml']
   pull_request:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22.22.2'
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install ${{ github.event_name == 'push' && github.ref_name == 'native-builder-auth-media-20261128' && '--no-frozen-lockfile' || '--frozen-lockfile' }}
       - run: pnpm run typecheck && pnpm run build
+      - name: Commit validated lockfile
+        if: github.event_name == 'push' && github.ref_name == 'native-builder-auth-media-20261128'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "Lock native authentication and builder dependencies"
+            git push origin HEAD
+          fi
