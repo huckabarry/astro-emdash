@@ -142,6 +142,587 @@
 					"searchable": true
 				}
 			]
+		},
+		{
+			"slug": "bluesky",
+			"label": "Bluesky",
+			"labelSingular": "Status",
+			"description": "Native collection for imported personal activity. Private staging until public routes are reconciled.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"search"
+			],
+			"routable": false,
+			"urlPattern": "/status/{slug}",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "text",
+					"label": "Post text",
+					"type": "text",
+					"searchable": true
+				},
+				{
+					"slug": "segments",
+					"label": "Linked text segments",
+					"type": "json"
+				},
+				{
+					"slug": "post_url",
+					"label": "Bluesky URL",
+					"type": "string"
+				},
+				{
+					"slug": "post_uri",
+					"label": "Post AT URI",
+					"type": "string",
+					"required": true,
+					"unique": true
+				},
+				{
+					"slug": "posted_at",
+					"label": "Original post date",
+					"type": "datetime"
+				},
+				{
+					"slug": "images",
+					"label": "Images",
+					"type": "json"
+				},
+				{
+					"slug": "link_card",
+					"label": "Link card",
+					"type": "json"
+				},
+				{
+					"slug": "langs",
+					"label": "Languages",
+					"type": "json"
+				},
+				{
+					"slug": "source_cid",
+					"label": "Source CID",
+					"type": "string"
+				},
+				{
+					"slug": "source_record",
+					"label": "Original source record",
+					"type": "json"
+				}
+			]
+		},
+		{
+			"slug": "checkins",
+			"label": "Check-ins",
+			"labelSingular": "Check-in",
+			"description": "Native collection for imported personal activity. Private staging until public routes are reconciled.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"search"
+			],
+			"routable": false,
+			"urlPattern": "/check-ins/{slug}",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "note",
+					"label": "Notes",
+					"type": "text",
+					"searchable": true
+				},
+				{
+					"slug": "visited_at",
+					"label": "Visited at",
+					"type": "datetime"
+				},
+				{
+					"slug": "locality",
+					"label": "City",
+					"type": "string",
+					"searchable": true
+				},
+				{
+					"slug": "region",
+					"label": "Region",
+					"type": "string",
+					"searchable": true
+				},
+				{
+					"slug": "country",
+					"label": "Country",
+					"type": "string",
+					"searchable": true
+				},
+				{
+					"slug": "address",
+					"label": "Address",
+					"type": "text"
+				},
+				{
+					"slug": "latitude",
+					"label": "Latitude",
+					"type": "number"
+				},
+				{
+					"slug": "longitude",
+					"label": "Longitude",
+					"type": "number"
+				},
+				{
+					"slug": "venue_category",
+					"label": "Venue category",
+					"type": "string"
+				},
+				{
+					"slug": "visibility",
+					"label": "Source visibility",
+					"type": "string"
+				},
+				{
+					"slug": "photos",
+					"label": "Photos",
+					"type": "json"
+				},
+				{
+					"slug": "source_uri",
+					"label": "Source AT URI",
+					"type": "string",
+					"required": true,
+					"unique": true
+				},
+				{
+					"slug": "source_cid",
+					"label": "Source CID",
+					"type": "string"
+				},
+				{
+					"slug": "source_record",
+					"label": "Original source record",
+					"type": "json"
+				}
+			]
+		},
+		{
+			"slug": "tracks",
+			"label": "Tracks",
+			"labelSingular": "Track",
+			"description": "Native collection for imported personal activity. Private staging until public routes are reconciled.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"search"
+			],
+			"routable": false,
+			"urlPattern": "/listening/{slug}",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "artist",
+					"label": "Artist",
+					"type": "string",
+					"searchable": true
+				},
+				{
+					"slug": "note",
+					"label": "Notes",
+					"type": "text",
+					"searchable": true
+				},
+				{
+					"slug": "logged_at",
+					"label": "Original activity date",
+					"type": "datetime"
+				},
+				{
+					"slug": "artwork_url",
+					"label": "Artwork URL",
+					"type": "url"
+				},
+				{
+					"slug": "links",
+					"label": "Links",
+					"type": "json"
+				},
+				{
+					"slug": "playback",
+					"label": "Playback",
+					"type": "json"
+				},
+				{
+					"slug": "identifiers",
+					"label": "Music identifiers",
+					"type": "json"
+				},
+				{
+					"slug": "source_uri",
+					"label": "Source AT URI",
+					"type": "string",
+					"required": true,
+					"unique": true
+				},
+				{
+					"slug": "source_cid",
+					"label": "Source CID",
+					"type": "string"
+				},
+				{
+					"slug": "source_record",
+					"label": "Original source record",
+					"type": "json"
+				}
+			]
+		},
+		{
+			"slug": "albums",
+			"label": "Albums",
+			"labelSingular": "Album",
+			"description": "Native collection for imported personal activity. Private staging until public routes are reconciled.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"search"
+			],
+			"routable": false,
+			"urlPattern": "/music/{slug}",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "artist",
+					"label": "Artist",
+					"type": "string",
+					"searchable": true
+				},
+				{
+					"slug": "note",
+					"label": "Notes",
+					"type": "text",
+					"searchable": true
+				},
+				{
+					"slug": "logged_at",
+					"label": "Original activity date",
+					"type": "datetime"
+				},
+				{
+					"slug": "artwork_url",
+					"label": "Artwork URL",
+					"type": "url"
+				},
+				{
+					"slug": "links",
+					"label": "Links",
+					"type": "json"
+				},
+				{
+					"slug": "identifiers",
+					"label": "Music identifiers",
+					"type": "json"
+				},
+				{
+					"slug": "source_uri",
+					"label": "Source AT URI",
+					"type": "string",
+					"required": true,
+					"unique": true
+				},
+				{
+					"slug": "source_cid",
+					"label": "Source CID",
+					"type": "string"
+				},
+				{
+					"slug": "source_record",
+					"label": "Original source record",
+					"type": "json"
+				}
+			]
+		},
+		{
+			"slug": "books",
+			"label": "Books",
+			"labelSingular": "Book",
+			"description": "Native collection for imported personal activity. Private staging until public routes are reconciled.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"search"
+			],
+			"routable": false,
+			"urlPattern": "/books/{slug}",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "credit",
+					"label": "Author",
+					"type": "string",
+					"searchable": true
+				},
+				{
+					"slug": "credit_role",
+					"label": "Credit role",
+					"type": "string"
+				},
+				{
+					"slug": "activity",
+					"label": "Activity",
+					"type": "string",
+					"searchable": true
+				},
+				{
+					"slug": "logged_at",
+					"label": "Original activity date",
+					"type": "datetime"
+				},
+				{
+					"slug": "release_date",
+					"label": "Release date",
+					"type": "datetime"
+				},
+				{
+					"slug": "genres",
+					"label": "Genres",
+					"type": "json"
+				},
+				{
+					"slug": "poster_url",
+					"label": "Poster URL",
+					"type": "url"
+				},
+				{
+					"slug": "identifiers",
+					"label": "External identifiers",
+					"type": "json"
+				},
+				{
+					"slug": "note",
+					"label": "Notes",
+					"type": "text",
+					"searchable": true
+				},
+				{
+					"slug": "source_uri",
+					"label": "Source AT URI",
+					"type": "string",
+					"required": true,
+					"unique": true
+				},
+				{
+					"slug": "source_cid",
+					"label": "Source CID",
+					"type": "string"
+				},
+				{
+					"slug": "source_record",
+					"label": "Original source record",
+					"type": "json"
+				}
+			]
+		},
+		{
+			"slug": "movies",
+			"label": "Movies",
+			"labelSingular": "Movie",
+			"description": "Native collection for imported personal activity. Private staging until public routes are reconciled.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"search"
+			],
+			"routable": false,
+			"urlPattern": "/movies/{slug}",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "credit",
+					"label": "Main credit",
+					"type": "string",
+					"searchable": true
+				},
+				{
+					"slug": "credit_role",
+					"label": "Credit role",
+					"type": "string"
+				},
+				{
+					"slug": "activity",
+					"label": "Activity",
+					"type": "string",
+					"searchable": true
+				},
+				{
+					"slug": "logged_at",
+					"label": "Original activity date",
+					"type": "datetime"
+				},
+				{
+					"slug": "release_date",
+					"label": "Release date",
+					"type": "datetime"
+				},
+				{
+					"slug": "genres",
+					"label": "Genres",
+					"type": "json"
+				},
+				{
+					"slug": "poster_url",
+					"label": "Poster URL",
+					"type": "url"
+				},
+				{
+					"slug": "identifiers",
+					"label": "External identifiers",
+					"type": "json"
+				},
+				{
+					"slug": "note",
+					"label": "Notes",
+					"type": "text",
+					"searchable": true
+				},
+				{
+					"slug": "source_uri",
+					"label": "Source AT URI",
+					"type": "string",
+					"required": true,
+					"unique": true
+				},
+				{
+					"slug": "source_cid",
+					"label": "Source CID",
+					"type": "string"
+				},
+				{
+					"slug": "source_record",
+					"label": "Original source record",
+					"type": "json"
+				}
+			]
+		},
+		{
+			"slug": "shows",
+			"label": "Shows",
+			"labelSingular": "Show",
+			"description": "Native collection for imported personal activity. Private staging until public routes are reconciled.",
+			"supports": [
+				"drafts",
+				"revisions",
+				"search"
+			],
+			"routable": false,
+			"urlPattern": "/shows/{slug}",
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "credit",
+					"label": "Main credit",
+					"type": "string",
+					"searchable": true
+				},
+				{
+					"slug": "credit_role",
+					"label": "Credit role",
+					"type": "string"
+				},
+				{
+					"slug": "activity",
+					"label": "Activity",
+					"type": "string",
+					"searchable": true
+				},
+				{
+					"slug": "logged_at",
+					"label": "Original activity date",
+					"type": "datetime"
+				},
+				{
+					"slug": "release_date",
+					"label": "Release date",
+					"type": "datetime"
+				},
+				{
+					"slug": "genres",
+					"label": "Genres",
+					"type": "json"
+				},
+				{
+					"slug": "poster_url",
+					"label": "Poster URL",
+					"type": "url"
+				},
+				{
+					"slug": "identifiers",
+					"label": "External identifiers",
+					"type": "json"
+				},
+				{
+					"slug": "note",
+					"label": "Notes",
+					"type": "text",
+					"searchable": true
+				},
+				{
+					"slug": "source_uri",
+					"label": "Source AT URI",
+					"type": "string",
+					"required": true,
+					"unique": true
+				},
+				{
+					"slug": "source_cid",
+					"label": "Source CID",
+					"type": "string"
+				},
+				{
+					"slug": "source_record",
+					"label": "Original source record",
+					"type": "json"
+				}
+			]
 		}
 	],
 	"taxonomies": [

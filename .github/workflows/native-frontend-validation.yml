@@ -1,7 +1,7 @@
 name: Validate EmDash frontend
 on:
   push:
-    branches: [main, native-media-fallback-20261128]
+    branches: [main, native-personal-collections-20261129]
   pull_request:
     branches: [main]
 permissions:
@@ -37,3 +37,6 @@ jobs:
           assert db.execute("pragma integrity_check").fetchone()[0]=='ok'
           print("NATIVE_SCHEMA="+json.dumps({"defs":defs,"versions":versions,"field":field},ensure_ascii=True))
           PY
+
+      - name: Validate native personal collection schema
+        run: python3 scripts/inspect-personal-collections.py "$RUNNER_TEMP/native-blocks.db"
