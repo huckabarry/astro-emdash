@@ -1,43 +1,19 @@
-import { getEmDashCollection } from "emdash";
-import { extractText } from "../utils/reading-time";
-import { PUBLIC_SEARCH_CACHE_CONTROL, getPostStringField } from "../lib/emdash-content";
-
-export async function GET({ url }: { url: URL }) {
-	const query = url.searchParams.get("q")?.trim().toLowerCase() || "";
-
-	const { entries: posts } = await getEmDashCollection("posts", {
-		status: "published",
-		orderBy: { published_at: "desc" },
-		limit: 120,
-	});
-
-	const index = posts
-		.map((post) => ({
-			id: post.data.id,
-			path: `/posts/${post.id}`,
-			title: post.data.title ?? "Untitled",
-			excerpt: post.data.excerpt ?? "",
-			section: getPostStringField(post, "source_type") === "earlier-web" ? "Earlier Web" : "Blog",
-			publishedAt: post.data.publishedAt?.toISOString() ?? "",
-			content: extractText(post.data.content).toLowerCase(),
-		}));
-
-	const results =
-		query.length < 2
-			? index.map(({ content: _content, ...post }) => post)
-			: index
-					.filter((post) => {
-						const title = post.title.toLowerCase();
-						const excerpt = post.excerpt.toLowerCase();
-						return title.includes(query) || excerpt.includes(query) || post.content.includes(query);
-					})
-					.map(({ content: _content, ...post }) => post)
-					.slice(0, 8);
-
-	return new Response(JSON.stringify({ results }), {
-		headers: {
-			"content-type": "application/json; charset=utf-8",
-			"cache-control": PUBLIC_SEARCH_CACHE_CONTROL,
-		},
-	});
-}
+import { search, SearchUnavailableError } from "emdash";
+import { searchPath } from "../lib/native-content";
+import type { APIRoute } from "astro";
+export const GET: APIRoute = async ({ url }) => {
+  const query = url.searchParams.get("q")?.trim().slice(0, 200) || "";
+  const headers = { "Cache-Control": "private, no-store" };
+  if (query.length < 2) return Response.json({ results: [] }, { headers });
+  try {
+    const response = await search(query, { collections: ["posts", "pages"], status: "published", limit: 8 });
+    return Response.json({ results: response.items.map(item => ({
+      id: item.id, path: searchPath(item), title: item.title || "Untitled",
+      excerpt: (item.snippet || "").replace(/<\/?mark>/g, ""),
+      section: item.collection === "pages" ? "Page" : "Blog", publishedAt: ""
+    })) }, { headers });
+  } catch (error) {
+    if (error instanceof SearchUnavailableError) return Response.json({ results: [], error: "Search unavailable" }, { status: 503, headers });
+    throw error;
+  }
+};

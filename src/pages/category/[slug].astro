@@ -1,46 +1,17 @@
 ---
-import { getTerm, getEmDashCollection } from "emdash";
+import { getTaxonomyTermsWithCacheHint, getEmDashCollection, decodeSlug } from "emdash";
 import Base from "../../layouts/Base.astro";
 import PostCard from "../../components/PostCard.astro";
-import {
-	PUBLIC_ARCHIVE_CACHE_CONTROL,
-	fallbackTagLabel,
-	getPostTagSlugs,
-} from "../../lib/emdash-content";
-
-Astro.response.headers.set("Cache-Control", PUBLIC_ARCHIVE_CACHE_CONTROL);
-
-const { slug } = Astro.params;
-const term = slug ? await getTerm("category", slug) : null;
-
-if (!term) {
-	return Astro.redirect("/404");
-}
-
-const { entries: posts, cacheHint } = await getEmDashCollection("posts", {
-	status: "published",
-	where: { category: term.slug },
-	orderBy: { published_at: "desc" },
-});
-
-Astro.cache.set(cacheHint);
-
-const uniqueTagSlugs = [...new Set(posts.flatMap((post) => getPostTagSlugs(post)))];
-const tagEntries = await Promise.all(
-	uniqueTagSlugs.map(async (tagSlug) => [tagSlug, await getTerm("tag", tagSlug)] as const),
-);
-const tagMap = new Map(
-	tagEntries.map(([tagSlug, entry]) => [
-		tagSlug,
-		{ slug: tagSlug, label: entry?.label || fallbackTagLabel(tagSlug) },
-	]),
-);
-const filteredPosts = posts.map((post) => ({
-	post,
-	tags: getPostTagSlugs(post).map(
-		(tagSlug) => tagMap.get(tagSlug) ?? { slug: tagSlug, label: fallbackTagLabel(tagSlug) },
-	),
-}));
+const slug = decodeSlug(Astro.params.slug);
+const terms = await getTaxonomyTermsWithCacheHint("category", {includeCounts:false});
+const term = terms.data.find(item => item.slug === slug);
+if (Astro.cache?.enabled) Astro.cache.set(terms.cacheHint);
+if (!term) return Astro.rewrite("/404");
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+const {entries,cacheHint,nextCursor,error} = await getEmDashCollection("posts",{status:"published",where:{category:term.slug},orderBy:{published_at:"desc"},limit:40,cursor});
+if (error) return new Response("Could not load archive",{status:500});
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+const filteredPosts = entries.map(post=>({post}));
 ---
 
 <Base title={`${term.label} posts`} description={`All posts in ${term.label}`}>
@@ -71,6 +42,8 @@ const filteredPosts = posts.map((post) => ({
 			)
 		}
 	</section>
+{nextCursor && <p><a href={`/category/${encodeURIComponent(term.slug)}?cursor=${encodeURIComponent(nextCursor)}`}>Older posts</a></p>}
+	{cursor && <p><a href={`/category/${encodeURIComponent(term.slug)}`}>First page</a></p>}
 </Base>
 
 <style>

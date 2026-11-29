@@ -1,4 +1,4 @@
-import { getEntryTerms } from "emdash";
+import { getTermsForEntries } from "emdash";
 
 export const PUBLIC_ARCHIVE_CACHE_CONTROL =
 	"public, max-age=60, s-maxage=60, stale-while-revalidate=600";
@@ -71,28 +71,9 @@ type PostLike = {
 
 export async function getResolvedPostTagSlugMap<T extends PostLike>(entries: T[]) {
 	const uniqueEntries = dedupeEntriesById(entries);
-	const pairs = await Promise.all(
-		uniqueEntries.map(async (entry) => {
-			const inlineSlugs = getPostTagSlugs(entry);
-			if (inlineSlugs.length) {
-				return [entry.id, inlineSlugs] as [string, string[]];
-			}
-
-			const contentId = getPostStringField(entry, "id") || entry.id;
-			if (!contentId) {
-				return [entry.id, []] as [string, string[]];
-			}
-
-			const terms = await getEntryTerms("posts", contentId, "tag");
-			return [
-				entry.id,
-				terms
-					.map((term) => String(term.slug || "").trim())
-					.filter(Boolean),
-			] as [string, string[]];
-		}),
-	);
-
+	const ids = uniqueEntries.map(entry => getPostStringField(entry, "id") || entry.id);
+	const terms = await getTermsForEntries("posts", ids, "tag");
+	const pairs = uniqueEntries.map((entry,index) => [entry.id, (terms.get(ids[index]) ?? []).map(t => t.slug)] as [string,string[]]);
 	return new Map(pairs);
 }
 

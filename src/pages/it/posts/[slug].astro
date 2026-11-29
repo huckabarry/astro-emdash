@@ -1,0 +1,207 @@
+---
+import {
+	getEmDashEntry,
+	getEmDashCollection,
+	decodeSlug,
+	getSiteSettings,
+	getWidgetAreaWithCacheHint,
+	getSeoMeta,
+} from "emdash";
+import { Image, PortableText } from "emdash/ui";
+import { CommentForm, Comments } from "emdash/ui/comments";
+import Base from "../../../layouts/Base.astro";
+import PostAuthorSection from "../../../components/PostAuthorSection.astro";
+import { getReadingTime } from "../../../utils/reading-time";
+import PostSidebar from "../../../components/PostSidebar.astro";
+import { formatDisplayDate, getImageUrl } from "../../../lib/afterword";
+import { getPostStringField } from "../../../lib/emdash-content";
+
+const slug = decodeSlug(Astro.params.slug);
+
+if (!slug) {
+	return Astro.rewrite("/404");
+}
+
+const { entry: post, cacheHint, isPreview, error } = await getEmDashEntry("posts", slug, { locale: "it" });
+
+if (error) return new Response("Could not load post", { status: 500 });
+if (!post) {
+	return Astro.rewrite("/404");
+}
+
+if (isPreview || Astro.url.searchParams.has("_preview")) {
+	Astro.response.headers.set("Cache-Control", "private, no-store");
+	if (Astro.cache?.enabled) Astro.cache.set(false);
+} else if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+
+const seo = getSeoMeta(post, {
+	siteTitle: (await getSiteSettings()).title || "Afterword",
+	siteUrl: Astro.url.origin,
+	path: Astro.url.pathname,
+	defaultOgImage: getImageUrl(post.data.featured_image) || undefined,
+});
+
+const tags = post.data.terms?.tag ?? [];
+const categories = post.data.terms?.category ?? [];
+const bylines = post.data.bylines ?? [];
+const authorName = bylines.map(({ byline }) => byline.displayName).join(", ");
+const readingTime = getReadingTime(post.data.content);
+const { entries: recentPosts, cacheHint: recentCacheHint } = await getEmDashCollection("posts", {
+	status: "published",
+	orderBy: { published_at: "desc" },
+	limit: 50,
+});
+if (Astro.cache?.enabled && !isPreview) Astro.cache.set(recentCacheHint);
+const orderedPosts = recentPosts.filter((entry) => getPostStringField(entry, "source_type") !== "earlier-web");
+const currentIndex = orderedPosts.findIndex((entry) => entry.id === post.id);
+const previousPost = currentIndex >= 0 ? orderedPosts[currentIndex + 1] ?? null : null;
+const nextPost = currentIndex > 0 ? orderedPosts[currentIndex - 1] ?? null : null;
+const publishDate = formatDisplayDate(post.data.publishedAt ?? undefined);
+
+const sidebarResult = await getWidgetAreaWithCacheHint("sidebar");
+if (Astro.cache?.enabled && !isPreview) Astro.cache.set(sidebarResult.cacheHint);
+const sidebarWidgetArea = sidebarResult.data;
+const hasSidebarWidgets = Boolean(sidebarWidgetArea?.widgets?.length);
+---
+
+<Base
+	title={seo.title}
+	pageTitle={seo.ogTitle}
+	author={authorName || null}
+	description={seo.description}
+	image={seo.ogImage}
+	canonical={seo.canonical}
+	robots={seo.robots}
+	type="article"
+	publishedTime={post.data.publishedAt?.toISOString() ?? null}
+	modifiedTime={post.data.updatedAt.toISOString()}
+	content={{ collection: "posts", id: post.data.id, slug }}
+	sidebar={hasSidebarWidgets}
+>
+	{isPreview && <p role="alert">Draft preview — <a href={Astro.url.pathname}>Exit preview</a></p>}
+	<article class="entry entry--blog h-entry" {...post.edit}>
+		<div class="entry__meta">
+			<a href="/posts">Blog</a>
+			{publishDate && (
+				<time class="dt-published" datetime={post.data.publishedAt?.toISOString()}>
+					{publishDate}
+				</time>
+			)}
+		</div>
+
+		<h1 class="entry__title p-name" {...post.edit.title}>{post.data.title}</h1>
+		{bylines.map(({byline, roleLabel}) => <span class="p-author h-card">{byline.displayName}{roleLabel ? ` (${roleLabel})` : ""} </span>)}
+		<p class="article-meta">{readingTime} min read</p>
+		{post.data.excerpt && <p class="entry__excerpt" {...post.edit.excerpt}>{post.data.excerpt}</p>}
+		{categories.length > 0 && <div class="entry__tags">{categories.map(category => <a class="tag-pill" href={`/category/${encodeURIComponent(category.slug)}`}>{category.label}</a>)}</div>}
+
+		{tags.length > 0 && (
+			<div class="entry__tags">
+				{tags.map((tag) => (
+					<a class="tag-pill entry__tag p-category" href={`/tags/${tag.slug}`}>
+						{tag.label}
+					</a>
+				))}
+			</div>
+		)}
+
+		{post.data.featured_image && (
+			<figure class="entry__figure" {...post.edit.featured_image}>
+				<Image image={post.data.featured_image} sizes="(min-width: 900px) 780px, 94vw" priority />
+			</figure>
+		)}
+
+		<div class="entry__content e-content" {...post.edit.content}>
+			<PortableText value={post.data.content} />
+		</div>
+
+		<PostAuthorSection />
+
+		<section class="entry-comments" aria-labelledby="entry-comments-heading">
+			<h2 id="entry-comments-heading" class="entry-comments__heading">
+				Comments
+			</h2>
+			<CommentForm collection="posts" contentId={post.data.id} class="entry-comments__form" />
+			<Comments collection="posts" contentId={post.data.id} class="entry-comments__list" threaded />
+		</section>
+
+		<footer class="post-actions" aria-label="Post actions">
+			<a class="post-action-link" href="/hello">Reply by email</a>
+			<a class="post-action-link" href="/posts">Back to all posts</a>
+		</footer>
+
+		{(previousPost || nextPost) && (
+			<nav class="post-navigation">
+				<ul>
+					<li class="post-navigation-item post-navigation-item-previous">
+						{previousPost && (
+							<a class="post-navigation-link" href={`/posts/${previousPost.id}`}>
+								<span class="post-navigation-label">← Previous</span>
+								<span class="post-navigation-title">{previousPost.data.title}</span>
+							</a>
+						)}
+					</li>
+					<li class="post-navigation-item post-navigation-item-next">
+						{nextPost && (
+							<a class="post-navigation-link" href={`/posts/${nextPost.id}`}>
+								<span class="post-navigation-label">Next →</span>
+								<span class="post-navigation-title">{nextPost.data.title}</span>
+							</a>
+						)}
+					</li>
+				</ul>
+			</nav>
+		)}
+	</article>
+
+	{hasSidebarWidgets ? (
+		<Fragment slot="sidebar">
+			<PostSidebar widgetArea={sidebarWidgetArea} />
+		</Fragment>
+	) : null}
+</Base>
+
+<style>
+	.entry-comments {
+		margin-top: 2.5rem;
+		padding-top: 2rem;
+		border-top: 1px solid var(--border);
+	}
+
+	.entry-comments__heading {
+		margin: 0 0 1rem;
+		font-size: 1.2rem;
+		font-weight: 700;
+	}
+
+	.entry-comments__form {
+		margin-bottom: 2rem;
+	}
+
+	.entry-comments :global(.ec-comment-form) {
+		--ec-form-user-bg: var(--surface);
+		--ec-form-user-border: var(--border);
+		color: var(--text);
+	}
+
+	.entry-comments :global(.ec-comment-form-field input),
+	.entry-comments :global(.ec-comment-form-field textarea) {
+		background: #fff;
+		border: 1px solid rgba(17, 24, 39, 0.16);
+		color: #111827;
+		caret-color: #111827;
+	}
+
+	.entry-comments :global(.ec-comment-form-field input::placeholder),
+	.entry-comments :global(.ec-comment-form-field textarea::placeholder) {
+		color: rgba(17, 24, 39, 0.55);
+	}
+
+	.entry-comments :global(.ec-comment-form-submit) {
+		display: block;
+		margin-left: auto;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		color: var(--text);
+	}
+</style>

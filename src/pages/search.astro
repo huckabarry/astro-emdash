@@ -1,89 +1,41 @@
 ---
 export const prerender = false;
-
-import { getEmDashCollection } from "emdash";
+import { search, SearchUnavailableError, type SearchResponse } from "emdash";
 import Base from "../layouts/Base.astro";
-import PostCard from "../components/PostCard.astro";
-import { extractText } from "../utils/reading-time";
-import { PUBLIC_SEARCH_CACHE_CONTROL } from "../lib/emdash-content";
-
-const query = Astro.url.searchParams.get("q")?.trim() || "";
-const normalizedQuery = query.toLowerCase();
-
-Astro.response.headers.set("Cache-Control", PUBLIC_SEARCH_CACHE_CONTROL);
-
-const postsResult = query
-	? await getEmDashCollection("posts", {
-		status: "published",
-		orderBy: { published_at: "desc" },
-		limit: 200,
-	})
-	: null;
-
-if (postsResult) {
-	Astro.cache.set(postsResult.cacheHint);
+import { searchPath } from "../lib/native-content";
+const query = Astro.url.searchParams.get("q")?.trim().slice(0, 200) || "";
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
+let response: SearchResponse = { items: [] };
+let unavailable = false;
+Astro.response.headers.set("Cache-Control", "private, no-store");
+if (query) {
+  try {
+    response = await search(query, { collections: ["posts", "pages"], status: "published", limit: 30, cursor });
+  } catch (error) {
+    if (!(error instanceof SearchUnavailableError)) throw error;
+    unavailable = true;
+  }
 }
-
-const allPosts = postsResult?.entries ?? [];
-
-function matchesQuery(post: (typeof allPosts)[number], q: string): boolean {
-	if (!q) return false;
-	const title = (post.data.title || "").toLowerCase();
-	const excerpt = (post.data.excerpt || "").toLowerCase();
-	const content = extractText(post.data.content).toLowerCase();
-	return title.includes(q) || excerpt.includes(q) || content.includes(q);
-}
-
-const results = query ? allPosts.filter((post) => matchesQuery(post, normalizedQuery)) : [];
 ---
-
-<Base title={query ? `Search: ${query}` : "Search"} description="Search posts">
-	<div class="search-page">
-		<header class="page-header">
-			<h1 class="section-title">Search</h1>
-			<p>Look through posts, notes, and imported archive entries.</p>
-		</header>
-
-		<form method="get" action="/search" class="search-form">
-			<input
-				type="search"
-				name="q"
-				value={query}
-				placeholder="Search posts"
-				class="search-input"
-				autofocus
-			/>
-			<button type="submit" class="search-button">Search</button>
-		</form>
-
-		{query && (
-			<p class="article-meta">
-				{results.length === 0
-					? `No results for "${query}"`
-					: `${results.length} result${results.length === 1 ? "" : "s"} for "${query}"`}
-			</p>
-		)}
-
-		{results.length > 0 && (
-			<ul class="post-list" role="list">
-				{results.map((post, index) => {
-					const currentYear = post.data.publishedAt?.getFullYear();
-					const previousYear = results[index - 1]?.data.publishedAt?.getFullYear();
-					return (
-						<li>
-							<PostCard
-								title={post.data.title}
-								excerpt={post.data.excerpt}
-								href={`/posts/${post.id}`}
-								date={post.data.publishedAt ?? undefined}
-								showYear={currentYear !== previousYear}
-							/>
-						</li>
-					);
-				})}
-			</ul>
-		)}
-
-		{!query && <p class="article-meta">Enter a search term to find posts.</p>}
-	</div>
+<Base title={query ? `Search: ${query}` : "Search"} description="Search Afterword" robots="noindex, follow">
+  <div class="search-page">
+    <header class="page-header"><h1 class="section-title">Search</h1><p>Search the full archive of published posts and pages.</p></header>
+    <form method="get" action="/search" class="search-form" role="search">
+      <label for="afterword-search">Search Afterword</label>
+      <input id="afterword-search" type="search" name="q" value={query} class="search-input" maxlength="200" />
+      <button class="search-button" type="submit">Search</button>
+    </form>
+    {unavailable ? <p role="status">Search is temporarily unavailable.</p> : query && (
+      <section aria-label="Search results">
+        <p class="article-meta">{response.items.length ? `${response.nextCursor ? "Showing" : "Found"} ${response.items.length} results` : "No results"} for “{query}”</p>
+        <ul class="post-list" role="list">
+          {response.items.map(result => <li><article class="blog-row"><a class="blog-row__link" href={searchPath(result)}>
+            <div class="blog-row__body"><h3>{result.title || "Untitled"}</h3>{result.snippet && <p set:html={result.snippet} />}</div>
+          </a></article></li>)}
+        </ul>
+        {response.nextCursor && <a href={`/search?q=${encodeURIComponent(query)}&cursor=${encodeURIComponent(response.nextCursor)}`}>More results</a>}
+        {cursor && <p><a href={`/search?q=${encodeURIComponent(query)}`}>First page</a></p>}
+      </section>
+    )}
+  </div>
 </Base>
