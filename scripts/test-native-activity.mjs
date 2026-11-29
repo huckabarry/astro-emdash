@@ -13,7 +13,7 @@ assert.equal(activityPath("bluesky","x"),"/status/x");
 assert.equal(renderStatusText("<script>",[]),"&lt;script&gt;");
 assert.equal(renderStatusText("new",[{text:"old",href:"https://example.com"}]),"new");
 assert.equal(renderStatusText("x",[{text:"x",href:"javascript:alert(1)"}]),"x");
-assert.match(renderStatusText("x",[{text:"x",href:"https://example.com/"}]),/<a href="https:\/\/example.com\/">/);
+assert.equal(renderStatusText("x",[{text:"x",href:"https://example.com/"}]),'<a href="https://example.com/" rel="noopener noreferrer" target="_blank">x</a>');
 assert.equal(webUrl("https://user:pass@example.com"),"");
 assert.equal(coord("",90),null);assert.equal(coord(0,90),0);assert.equal(coord(91,90),null);
 assert.deepEqual(array("[1,2]"),[1,2]);assert.deepEqual(object('{"a":1}'),{a:1});
