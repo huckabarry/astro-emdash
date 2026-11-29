@@ -1,4 +1,5 @@
 import { defineMiddleware } from "astro:middleware";
+import { nativeImageFallback } from "./lib/native-image-fallback.mjs";
 
 const SESSION_COOKIE_NAME = "astro-session";
 const PRIMARY_HOSTNAME = "afterword.blog";
@@ -76,5 +77,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		return context.redirect(loginUrl.toString());
 	}
 
-	return next();
+	const response = await next();
+	// EmDash's native Images binding accepts at most 20 MB of source bytes.
+	// Keep the native pipeline first; retry failed same-origin media transforms
+	// through our existing URL-based compatibility resizer, which can accept
+	// larger public photographs. Never retry arbitrary remote URLs or non-media.
+	const fallback = nativeImageFallback(context.url, context.request.method, response.status);
+	if (fallback) {
+		context.cache?.set(false);
+		await response.body?.cancel().catch(() => undefined);
+		return new Response(null, {status: 302, headers: {Location: fallback, "Cache-Control": "private, no-store"}});
+	}
+	return response;
 });

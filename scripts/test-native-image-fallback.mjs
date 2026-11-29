@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import {nativeImageFallback} from "../src/lib/native-image-fallback.mjs";
+const origin="https://afterword.blog";
+const local=origin+"/_emdash/api/media/file/01TEST.jpeg";
+const request=(href,w=640,path="/_image")=>new URL(origin+path+"?"+new URLSearchParams({href,w:String(w)}));
+const fallback=new URL(nativeImageFallback(request(local),"GET",500));
+assert.equal(fallback.pathname,"/gallery-images/thumb-md/native-fallback/01TEST.jpeg");
+assert.equal(fallback.searchParams.get("src"),local);
+assert.equal(nativeImageFallback(request(local,2000),"GET",500),local);
+for(const url of [request("https://other.example/_emdash/api/media/file/01TEST.jpeg"),request(origin+"/_emdash/api/settings"),request(local+"?private=1"),request(local,0),request(local,640,"/other")]) assert.equal(nativeImageFallback(url,"GET",500),null);
+assert.equal(nativeImageFallback(request(local),"GET",200),null);
+assert.equal(nativeImageFallback(request(local),"GET",404),null);
+assert.equal(nativeImageFallback(request(local),"POST",500),null);
+console.log("Native media fallback checks passed");
