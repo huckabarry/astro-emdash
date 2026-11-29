@@ -56,7 +56,6 @@ function parseInterestsFromSection(section: unknown): string[] {
 }
 
 const interests = parseInterestsFromSection(interestsSection);
-const title = page.data.title || "About";
 ---
 
 <Base title={seo.title} pageTitle={seo.ogTitle} description={seo.description} image={seo.ogImage} canonical={seo.canonical} robots={isPreview ? "noindex, nofollow" : seo.robots} content={{collection:"pages",id:page.data.id,slug:"about"}}>

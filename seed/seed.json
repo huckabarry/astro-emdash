@@ -92,6 +92,39 @@
 				}
 			],
 			"urlPattern": "/pages/{slug}"
+		},
+		{
+			"slug": "recipes",
+			"label": "Recipes",
+			"labelSingular": "Recipe",
+			"urlPattern": "/recipes/{slug}",
+			"supports": [
+				"drafts",
+				"revisions",
+				"preview",
+				"search",
+				"seo"
+			],
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "featured_image",
+					"label": "Featured Image",
+					"type": "image"
+				},
+				{
+					"slug": "content",
+					"label": "Content",
+					"type": "portableText",
+					"searchable": true
+				}
+			]
 		}
 	],
 	"taxonomies": [

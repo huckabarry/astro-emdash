@@ -2,6 +2,7 @@
 import {
 	getEmDashEntry,
 	getEmDashCollection,
+	getEntryTerms,
 	decodeSlug,
 	getSiteSettings,
 	getWidgetAreaWithCacheHint,
@@ -41,8 +42,10 @@ const seo = getSeoMeta(post, {
 	defaultOgImage: getImageUrl(post.data.featured_image) || undefined,
 });
 
-const tags = post.data.terms?.tag ?? [];
-const categories = post.data.terms?.category ?? [];
+const [tags, categories] = await Promise.all([
+	getEntryTerms("posts", post.data.id, "tag"),
+	getEntryTerms("posts", post.data.id, "category"),
+]);
 const bylines = post.data.bylines ?? [];
 const authorName = bylines.map(({ byline }) => byline.displayName).join(", ");
 const readingTime = getReadingTime(post.data.content);
