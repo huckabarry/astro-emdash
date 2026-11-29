@@ -46,12 +46,18 @@ const {
 const [settingsResult, primaryMenuResult, footerMenuResult, footerWidgetsResult] = await Promise.all([
 	getSiteSettingsWithCacheHint(), getMenuWithCacheHint("primary"), getMenuWithCacheHint("footer"), getWidgetAreaWithCacheHint("footer"),
 ]);
-if (Astro.cache?.enabled && !Astro.url.searchParams.has("_preview")) {
+// A tags-only hint can enable a default two-hour Workers cache even without a
+// route rule. Only the explicitly opted-in CMS routes may set chrome hints.
+const isCmsCacheRoute = /^\/(?:it\/)?(?:posts|pages)\/[^/]+\/?$/.test(Astro.url.pathname) || /^\/(?:posts|tags\/[^/]+|category\/[^/]+)\/?$/.test(Astro.url.pathname);
+const isPrivateView = Astro.url.searchParams.has("_preview") || Astro.url.searchParams.has("_edit") || Boolean(Astro.locals.user);
+const enablePublicCache = isCmsCacheRoute && !isPrivateView && Astro.response.status < 400;
+if (Astro.cache?.enabled && enablePublicCache) {
 	Astro.cache.set(settingsResult.cacheHint);
 	Astro.cache.set(primaryMenuResult.cacheHint);
 	Astro.cache.set(footerMenuResult.cacheHint);
 	Astro.cache.set(footerWidgetsResult.cacheHint);
 }
+if (Astro.cache?.enabled && !enablePublicCache) Astro.cache.set(false);
 const settings = settingsResult.data;
 const siteTitle = settings?.title?.trim() || "Afterword";
 type NavLink = {
@@ -332,5 +338,6 @@ const languageLinks = [
 			</script>
 		) : null}
 		<EmDashBodyEnd page={pageCtx} />
+		{!enablePublicCache && Astro.cache?.enabled && (Astro.cache.set(false), null)}
 	</body>
 </html>

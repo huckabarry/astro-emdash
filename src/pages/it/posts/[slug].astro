@@ -24,7 +24,7 @@ if (!slug) {
 
 const { entry: post, cacheHint, isPreview, error } = await getEmDashEntry("posts", slug, { locale: "it" });
 
-if (error) return new Response("Could not load post", { status: 500 });
+if (error) { if (Astro.cache?.enabled) Astro.cache.set(false); return new Response("Could not load post", { status: 500 }); }
 if (!post) {
 	return Astro.rewrite("/404");
 }
@@ -35,7 +35,7 @@ if (isPreview || Astro.url.searchParams.has("_preview")) {
 } else if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
 const seo = getSeoMeta(post, {
-	siteTitle: (await getSiteSettings()).title || "Afterword",
+	siteTitle: (await getSiteSettings())?.title || "Afterword",
 	siteUrl: Astro.url.origin,
 	path: Astro.url.pathname,
 	defaultOgImage: getImageUrl(post.data.featured_image) || undefined,
@@ -71,7 +71,7 @@ const hasSidebarWidgets = Boolean(sidebarWidgetArea?.widgets?.length);
 	description={seo.description}
 	image={seo.ogImage}
 	canonical={seo.canonical}
-	robots={seo.robots}
+	robots={isPreview ? "noindex, nofollow" : seo.robots}
 	type="article"
 	publishedTime={post.data.publishedAt?.toISOString() ?? null}
 	modifiedTime={post.data.updatedAt.toISOString()}

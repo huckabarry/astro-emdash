@@ -19,13 +19,13 @@ export default defineConfig({
 	cache: { provider: cacheCloudflare() },
 	// Cache only public CMS archive routes. Preview, admin and external feeds stay outside these rules.
 	routeRules: {
-		"/posts": { maxAge: 300, swr: 600, tags: ["posts"] },
-		"/posts/[slug]": { maxAge: 300, swr: 600, tags: ["posts"] },
-		"/tags/[slug]": { maxAge: 300, swr: 600, tags: ["posts"] },
-		"/category/[slug]": { maxAge: 300, swr: 600, tags: ["posts"] },
-		"/pages/[slug]": { maxAge: 300, swr: 600, tags: ["pages"] },
-		"/it/pages/[slug]": { maxAge: 300, swr: 600, tags: ["pages"] },
-		"/it/posts/[slug]": { maxAge: 300, swr: 600, tags: ["posts"] },
+		"/posts": { maxAge: 300, swr: 60, tags: ["posts"] },
+		"/posts/[slug]": { maxAge: 300, swr: 60, tags: ["posts"] },
+		"/tags/[slug]": { maxAge: 300, swr: 60, tags: ["posts", "emdash:taxonomy:tag"] },
+		"/category/[slug]": { maxAge: 300, swr: 60, tags: ["posts", "emdash:taxonomy:category"] },
+		"/pages/[slug]": { maxAge: 300, swr: 60, tags: ["pages"] },
+		"/it/pages/[slug]": { maxAge: 300, swr: 60, tags: ["pages"] },
+		"/it/posts/[slug]": { maxAge: 300, swr: 60, tags: ["posts"] },
 	},
 	vite: {
 		resolve: {
@@ -101,6 +101,7 @@ export default defineConfig({
 		react(),
 		emdash({
 			siteUrl: "https://afterword.blog",
+			toolbar: "client",
 			database: d1({ binding: "DB", session: "auto", coalesce: true }),
 			storage: r2({ binding: "MEDIA" }),
 			plugins: [

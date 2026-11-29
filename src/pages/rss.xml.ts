@@ -1,11 +1,11 @@
 import type { APIRoute } from "astro";
-import { getEmDashCollection } from "emdash";
-
-const siteTitle = "Afterword";
-const siteDescription = "A blog about software, design, and the occasional stray thought.";
+import { getEmDashCollection, getSiteSettings } from "emdash";
 
 export const GET: APIRoute = async ({ site, url }) => {
-	const siteUrl = site?.toString() || url.origin;
+	const siteUrl = (site?.toString() || url.origin).replace(/\/$/, "");
+	const settings = await getSiteSettings();
+	const siteTitle = settings?.title || "Afterword";
+	const siteDescription = settings?.tagline || "Writing from Afterword.";
 
 	const { entries: posts } = await getEmDashCollection("posts", {
 		status: "published",

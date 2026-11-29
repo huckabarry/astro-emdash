@@ -1,5 +1,5 @@
 ---
-import { getEmDashCollection, getSection } from "emdash";
+import { getEmDashCollection, getSection, getSiteSettings } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../layouts/Base.astro";
 import { getImageUrl, formatDisplayDate } from "../lib/afterword";
@@ -13,7 +13,7 @@ import {
 
 Astro.response.headers.set("Cache-Control", PUBLIC_ARCHIVE_CACHE_CONTROL);
 
-const [fieldNotesResult, homeIntroSection, latestTrack] = await Promise.all([
+const [fieldNotesResult, homeIntroSection, latestTrack, siteSettings] = await Promise.all([
 	getEmDashCollection("posts", {
 		status: "published",
 		orderBy: { published_at: "desc" },
@@ -21,6 +21,7 @@ const [fieldNotesResult, homeIntroSection, latestTrack] = await Promise.all([
 	}),
 	getSection("home-intro"),
 	getLatestTrack(),
+	getSiteSettings(),
 ]);
 
 Astro.cache.set(fieldNotesResult.cacheHint);
@@ -36,8 +37,8 @@ const fieldNotesPosts = fieldNotesResult.entries
 ---
 
 <Base
-	title="Afterword"
-	description="Short updates, photos, and longer reflections on place, music, design, and daily life."
+	title={siteSettings?.title || "Afterword"}
+	description={siteSettings?.tagline || "Short updates, photos, and longer reflections on place, music, design, and daily life."}
 >
 	<section class="stream-head">
 		<div class="stream-head__lede">
