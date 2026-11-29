@@ -33,7 +33,7 @@ if (Astro.cache?.enabled) Astro.cache.set(false);
 					{fieldNotesPosts.map((post) => {
 						const coverImage = post.data.featured_image;
 						return (
-							<article class="blog-row home-feature-row">
+							<article class:list={["blog-row", "home-feature-row", coverImage && "home-feature-row--with-image"]}>
 								<a
 									class="blog-row__link home-feature-row__link"
 									href={`/posts/${post.id}`}
@@ -41,7 +41,7 @@ if (Astro.cache?.enabled) Astro.cache.set(false);
 								>
 									{coverImage && (
 										<div class="home-feature-row__media">
-											<Image image={coverImage} class="home-feature-row__image" alt={coverImage.alt ?? post.data.title} sizes="(max-width: 640px) 40vw, 240px" loading="lazy" />
+											<Image image={coverImage} class="home-feature-row__image" alt={coverImage.alt ?? post.data.title} sizes="(max-width: 640px) 112px, 176px" loading="lazy" />
 										</div>
 									)}
 									<div class="home-feature-row__body">

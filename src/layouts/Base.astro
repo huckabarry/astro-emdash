@@ -9,7 +9,6 @@ import {
 import { createPublicPageContext } from "emdash/page";
 import { Font } from "astro:assets";
 import { ClientRouter } from "astro:transitions";
-import LiveSearch from "emdash/ui/search";
 import { localizePath, navLabel, normalizeLocale } from "../lib/locale";
 import "../styles/theme.css";
 
@@ -230,6 +229,9 @@ const languageLinks = [
 								<span class="site-title__name">{siteTitle}</span>
 							</a>
 						</div>
+						<a class="site-search-link" href="/search" aria-label={currentLocale === "it" ? "Cerca" : "Search"} title={currentLocale === "it" ? "Cerca" : "Search"} aria-current={Astro.url.pathname === "/search" ? "page" : undefined}>
+							<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>
+						</a>
 					</div>
 					{subtitleText ? <div class="site-title-subline">{subtitleText}</div> : null}
 					<div class="site-nav-row">
@@ -251,7 +253,7 @@ const languageLinks = [
 								))}
 							</ul>
 						</nav>
-						<div class="native-site-search"><LiveSearch placeholder="Search Afterword" collections={["posts", "pages"]} /><a href="/search" aria-label="Open full search">Search</a></div>
+						
 					</div>
 				</div>
 			</header>
