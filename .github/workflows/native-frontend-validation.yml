@@ -1,7 +1,7 @@
 name: Validate EmDash frontend
 on:
   push:
-    branches: [main, native-builder-schema-validation-20261128]
+    branches: [main, native-media-fallback-20261128]
   pull_request:
     branches: [main]
 permissions:
@@ -19,6 +19,7 @@ jobs:
           node-version: '22.22.2'
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec emdash seed --validate
+      - run: node scripts/test-native-image-fallback.mjs
       - run: pnpm run typecheck && pnpm run build
       - name: Rehearse page-block schema in disposable local database
         run: |
